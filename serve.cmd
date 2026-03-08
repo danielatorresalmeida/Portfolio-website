@@ -1,4 +1,9 @@
 @echo off
-set PORT=8000
-echo Serving on http://localhost:%PORT% (Ctrl+C to stop)
-python -m http.server %PORT%
+setlocal
+
+cd /d "%~dp0"
+set "HOST=127.0.1.1"
+set "PORT=12701"
+
+echo Serving "%CD%" at http://%HOST%:%PORT%/
+python -m http.server %PORT% --bind %HOST%
