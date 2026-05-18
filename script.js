@@ -22,6 +22,7 @@ const THEME_ICONS = {
   dark: "assets/light.png",
 };
 
+// Safe browser-storage read that will not crash in restricted contexts.
 function getStoredValue(key) {
   try {
     return window.localStorage.getItem(key);
@@ -30,6 +31,7 @@ function getStoredValue(key) {
   }
 }
 
+// Safe browser-storage write that fails silently when blocked.
 function setStoredValue(key, value) {
   try {
     window.localStorage.setItem(key, value);
@@ -862,12 +864,14 @@ if (currentLanguage !== LANG_EN && currentLanguage !== LANG_PT) {
   currentLanguage = LANG_EN;
 }
 
+// Lookup helper with English fallback.
 function t(key) {
   return TRANSLATIONS[currentLanguage]?.[key] ?? TRANSLATIONS[LANG_EN]?.[key] ?? "";
 }
 
 const ORPHAN_TEXT_SELECTOR = ".hero p, .hero li, .section p, .section li, .section .when, .section .where";
 
+// Keep the last two words together to avoid lonely trailing words.
 function tightenTrailingWords(element) {
   const walker = document.createTreeWalker(
     element,
@@ -899,20 +903,24 @@ function applyOrphanControl() {
   });
 }
 
+// Keep the theme toggle label aligned with the current theme state.
 function setThemeToggleAria(theme) {
   if (!themeToggle) return;
   themeToggle.setAttribute("aria-label", theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark"));
 }
 
+// Normalize unknown values to a valid theme.
 function normalizeTheme(value) {
   return value === "light" ? "light" : "dark";
 }
 
+// Swap the theme icon file for light/dark mode.
 function setThemeIcon(theme) {
   if (!themeIcon) return;
   themeIcon.src = theme === "dark" ? THEME_ICONS.dark : THEME_ICONS.light;
 }
 
+// Apply theme to the page and sync all toggle states.
 function applyTheme(mode) {
   const theme = normalizeTheme(mode);
   document.documentElement.setAttribute("data-theme", theme);
@@ -948,6 +956,7 @@ const syncTopbarOffset = () => {
 syncTopbarOffset();
 window.addEventListener("resize", syncTopbarOffset);
 
+// Control mobile navigation open/close state and related ARIA attributes.
 function setNavMenu(open) {
   if (!topbar || !navToggle) return;
   const isOpen = Boolean(open);
@@ -992,6 +1001,7 @@ const navTargets = navLinks
   })
   .filter(Boolean);
 
+// Mark the active navigation link for the current section.
 function setActiveNavLink(activeId) {
   navLinks.forEach((link) => {
     const href = link.getAttribute("href");
@@ -1002,6 +1012,7 @@ function setActiveNavLink(activeId) {
   });
 }
 
+// Highlight the nav item that matches the section currently in view.
 function updateActiveNavLink() {
   if (!topbar || !navTargets.length) return;
   const doc = document.documentElement;
@@ -1045,32 +1056,30 @@ toTop?.addEventListener("click", () =>
   window.scrollTo({ top: 0, behavior: "smooth" })
 );
 
+// Reuse one translation pass for text, HTML, and placeholders.
+function applyI18nAttribute(attributeName, applyValue) {
+  document.querySelectorAll(`[${attributeName}]`).forEach((el) => {
+    const key = el.getAttribute(attributeName);
+    if (!key) return;
+    const value = t(key);
+    if (!value) return;
+    applyValue(el, value);
+  });
+}
+
+// Apply all localized labels and content for the selected language.
 function applyTranslations(language) {
   currentLanguage = language === LANG_PT ? LANG_PT : LANG_EN;
   setStoredValue(LANGUAGE_KEY, currentLanguage);
   document.documentElement.lang = currentLanguage === LANG_PT ? "pt-PT" : "en";
 
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (!key) return;
-    const value = t(key);
-    if (!value) return;
+  applyI18nAttribute("data-i18n", (el, value) => {
     el.textContent = value;
   });
-
-  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-html");
-    if (!key) return;
-    const value = t(key);
-    if (!value) return;
+  applyI18nAttribute("data-i18n-html", (el, value) => {
     el.innerHTML = value;
   });
-
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-placeholder");
-    if (!key) return;
-    const value = t(key);
-    if (!value) return;
+  applyI18nAttribute("data-i18n-placeholder", (el, value) => {
     el.setAttribute("placeholder", value);
   });
 

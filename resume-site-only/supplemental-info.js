@@ -2,6 +2,7 @@
   const LANGUAGE_KEY = "resume-language";
   const LANG_PT = "pt-PT";
 
+  // Optional block: if this section does not exist, skip all setup.
   const section = document.getElementById("supplemental-info");
   if (!section) return;
 
@@ -49,6 +50,7 @@
     },
   };
 
+  // Safe storage read for restricted/privacy browser contexts.
   function getStoredLanguage() {
     try {
       return window.localStorage.getItem(LANGUAGE_KEY);
@@ -57,12 +59,14 @@
     }
   }
 
+  // Prefer stored language and fall back to the document language.
   function getLanguage() {
     const storedLanguage = getStoredLanguage();
     if (storedLanguage === LANG_PT) return "pt";
     return document.documentElement.lang === LANG_PT ? "pt" : "en";
   }
 
+  // Render headings and list items for the active language.
   function renderSupplementalInfo() {
     const lang = getLanguage();
     const t = translations[lang];
@@ -80,6 +84,7 @@
   }
 
   renderSupplementalInfo();
+  // Let the resume script finish switching language, then refresh this block.
   langToggle?.addEventListener("click", () => {
     setTimeout(renderSupplementalInfo, 0);
   });

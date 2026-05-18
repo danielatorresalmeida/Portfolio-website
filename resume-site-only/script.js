@@ -17,6 +17,7 @@ const THEME_ICONS = {
   dark: "assets/icons8-night-94.png",
 };
 
+// Safe browser-storage read that will not crash in restricted contexts.
 function getStoredValue(key) {
   try {
     return window.localStorage.getItem(key);
@@ -25,6 +26,7 @@ function getStoredValue(key) {
   }
 }
 
+// Safe browser-storage write that fails silently when blocked.
 function setStoredValue(key, value) {
   try {
     window.localStorage.setItem(key, value);
@@ -603,6 +605,7 @@ if (currentLanguage !== LANG_EN && currentLanguage !== LANG_PT) {
   currentLanguage = LANG_EN;
 }
 
+// Translation fallback order: selected language -> English -> empty string.
 function t(key) {
   return translations[currentLanguage]?.[key] || translations[LANG_EN][key] || "";
 }
@@ -643,18 +646,22 @@ function applyOrphanControl() {
   });
 }
 
+// Small null-safe text setter for DOM nodes.
 function setText(node, value) {
   if (node) node.textContent = value;
 }
 
+// Small null-safe HTML setter for DOM nodes.
 function setHTML(node, value) {
   if (node) node.innerHTML = value;
 }
 
+// Guard against missing/invalid translation arrays.
 function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
+// Warn in dev tools when DOM placeholders and translation data get out of sync.
 function warnCountMismatch(section, domCount, dataCount) {
   if (domCount === dataCount) return;
   console.warn(
@@ -662,6 +669,7 @@ function warnCountMismatch(section, domCount, dataCount) {
   );
 }
 
+// Update theme button visuals/labels to match current mode.
 function updateToggleState(mode) {
   if (!themeToggle) return;
   const ariaLabel = mode === "light" ? t("themeSwitchToDark") : t("themeSwitchToLight");
@@ -674,12 +682,14 @@ function updateToggleState(mode) {
   }
 }
 
+// Apply theme to the document and persist preference.
 function applyTheme(mode) {
   document.documentElement.setAttribute("data-theme", mode);
   setStoredValue(THEME_KEY, mode);
   updateToggleState(mode);
 }
 
+// Render all translated resume sections from the current language map.
 function renderResumeText() {
   const introTitle = introSection?.querySelector("h2");
   const introBody = introSection?.querySelector("p");
@@ -821,6 +831,7 @@ function renderResumeText() {
   if (yearNode) yearNode.textContent = new Date().getFullYear();
 }
 
+// Apply language, labels, and section content in one pass.
 function applyLanguage(language) {
   currentLanguage = language === LANG_PT ? LANG_PT : LANG_EN;
   setStoredValue(LANGUAGE_KEY, currentLanguage);
@@ -863,6 +874,7 @@ function isJsDomEnvironment() {
   return /jsdom/i.test(window.navigator?.userAgent || "");
 }
 
+// Wait briefly for project images so print exports include loaded thumbnails.
 function waitForProjectImages(timeoutMs = 3000) {
   if (isJsDomEnvironment()) return Promise.resolve();
 
@@ -890,6 +902,7 @@ function waitForProjectImages(timeoutMs = 3000) {
   return Promise.race([Promise.all(waits), timeout]);
 }
 
+// Print after image loading settles (or timeout), for more reliable output.
 function printResumeWithImages() {
   waitForProjectImages().finally(() => {
     window.print();
