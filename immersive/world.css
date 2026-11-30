@@ -51,3 +51,23 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 .fishing-grid button[data-result=empty]{background:#465e54;color:#f1ede4}
 .fishing-grid button:disabled{cursor:default;opacity:1}
 @media(max-width:450px){.piano-keys{height:128px}.piano-keys button{font-size:.47rem}.piano-keys .piano-black{font-size:0}.piano-keys .piano-black:focus-visible{font-size:.44rem}}
+
+/* Responsive interface lab: independent theme and type settings. */
+.lab-controls,.lab-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
+.lab-controls button,.lab-nav button{margin:0}
+.lab-controls button[aria-pressed=true]{background:var(--gold);color:#172c24;border-color:var(--gold)}
+.lab-preview{--lab-bg:#12271f;--lab-ink:#f1ede4;--lab-muted:#b9d7bf;--lab-card:#294438;--lab-accent:#d7b980;--lab-on-accent:#172c24;background:var(--lab-bg);color:var(--lab-ink);padding:clamp(.65rem,2vw,1.1rem);border:1px solid #819483;border-radius:8px;width:100%;margin-inline:auto;overflow-wrap:anywhere;font-size:1rem}
+.lab-preview[data-theme=light]{--lab-bg:#f7f5ee;--lab-ink:#20382d;--lab-muted:#52665a;--lab-card:#e0e9dd;--lab-accent:#355447;--lab-on-accent:#fff}
+.lab-preview[data-device=tablet]{width:82%}
+.lab-preview[data-device=mobile]{width:min(100%,240px)}
+.lab-preview[data-large=true]{font-size:1.25rem}
+.lab-preview>strong{font-size:.72em;letter-spacing:.08em}
+.lab-preview h4{font-size:1.15em;margin:.8em 0}
+.lab-preview .lab-nav button{font-size:.85em;background:var(--lab-card);color:var(--lab-ink);border:1px solid var(--lab-muted);min-height:44px}
+.lab-preview .lab-nav button[aria-pressed=true]{background:var(--lab-accent);color:var(--lab-on-accent);border-color:var(--lab-accent)}
+.lab-preview button:focus-visible{outline:2px solid var(--lab-ink);outline-offset:3px}
+.lab-cards{display:grid;grid-template-columns:repeat(var(--lab-columns,3),minmax(0,1fr));gap:.45rem}
+.lab-cards article{background:var(--lab-card);color:var(--lab-ink);padding:.65em .5em;border-radius:5px;min-width:0}
+.lab-cards article strong{font-size:.9em}
+.lab-cards article p{color:var(--lab-muted);font-size:.78em;margin:.4em 0 0}
+@media(max-width:420px){.lab-preview[data-device=tablet]{width:100%}.lab-cards article{padding:.45em .3em}}
