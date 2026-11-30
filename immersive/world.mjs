@@ -404,7 +404,16 @@ function createWorld(T){
  }
  function lost(e){e.preventDefault();exit();$('entry-status').textContent=tr('3D rendering stopped. The reading view remains available.','A renderização 3D foi interrompida. A versão de leitura continua disponível.')}
  const canvas=renderer.domElement,points=new Map();let dragged=false;
- function down(e){if(e.button!==0&&e.pointerType==='mouse')return;if(!points.size)dragged=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});canvas.setPointerCapture(e.pointerId)}
+ // Left and middle mouse buttons share the same selection/orbit gesture.
+ // Suppress browser autoscroll only on the interactive canvas.
+ function suppressMiddle(e){if(e.button===1)e.preventDefault()}
+ function down(e){
+  if(e.pointerType==='mouse'&&e.button!==0&&e.button!==1)return;
+  if(e.pointerType==='mouse'&&e.button===1)e.preventDefault();
+  if(!points.size)dragged=false;
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
+  canvas.setPointerCapture(e.pointerId);
+ }
  function move(e){
   const old=points.get(e.pointerId);if(!old)return;
   const dx=e.clientX-old.x,dy=e.clientY-old.y;
@@ -420,7 +429,8 @@ function createWorld(T){
  }
  function up(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);if(!points.size&&!dragged&&e.type==='pointerup')pick(e);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}
  function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
+ canvas.addEventListener('mousedown',suppressMiddle);canvas.addEventListener('auxclick',suppressMiddle);
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
  resize();focus(-1);
- return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
+ return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('mousedown',suppressMiddle);canvas.removeEventListener('auxclick',suppressMiddle);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
