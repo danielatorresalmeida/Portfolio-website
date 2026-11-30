@@ -363,7 +363,7 @@ function createWorld(T){
  let terminalTexture=null,terminalCanvas=null;
  const labScreens=[];
  let taskCanvas=null,taskTexture=null;
- let apiPacket=null;const apiNodes=new Map(),apiLabels=[];
+ let apiPacket=null,apiLabelLanguage=null;const apiNodes=new Map(),apiLabels=[];
  const keyHighlight=new T.MeshBasicMaterial({color:0xe2b86c,toneMapped:false});resources.add(keyHighlight);
  const track=x=>{resources.add(x);return x};
  const mat=color=>track(new T.MeshStandardMaterial({color,roughness:.8}));
@@ -459,7 +459,7 @@ function createWorld(T){
   apiPacket=ball(g,.13,0,0,0,packetMaterial);apiPacket.visible=false;
  }
  function refreshAPI(){
-  for(const {c,texture,names} of apiLabels){const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle='#20382d';ctx.fillRect(0,12,512,104);ctx.fillStyle='#f1ede4';ctx.font='bold 54px system-ui';ctx.textAlign='center';ctx.fillText(tr(...names),256,82,480);texture.needsUpdate=true}
+  if(apiLabelLanguage!==lang){apiLabelLanguage=lang;for(const {c,texture,names} of apiLabels){const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle='#20382d';ctx.fillRect(0,12,512,104);ctx.fillStyle='#f1ede4';ctx.font='bold 54px system-ui';ctx.textAlign='center';ctx.fillText(tr(...names),256,82,480);texture.needsUpdate=true}}
   updateAPIVisual();schedule();
  }
  function updateAPIVisual(){
