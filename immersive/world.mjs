@@ -11,11 +11,11 @@ const chapters=[
 const $=id=>document.getElementById(id);
 let lang='en';try{if(localStorage.getItem('portfolio-language')==='pt-PT')lang='pt-PT'}catch{}
 const tr=(en,pt)=>lang==='pt-PT'?pt:en;
-let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null;
+let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null,detailKind='chapter';
 const demoState={score:0,turns:5,tasks:[true,false,false],role:'member'};
 const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el};
 function link(label,url){const a=node('a',label);a.href=url;return a}
-function button(label,fn){const b=node('button',label);b.type='button';b.addEventListener('click',fn);return b}
+function button(label,fn){const b=node('button',label);b.type='button';b.addEventListener('click',()=>fn());return b}
 function external(label,url){const a=link(label+' ↗',url);a.target='_blank';a.rel='noopener noreferrer';return a}
 function localExhibit(c){
  const section=node('section');section.className='inline-exhibit';
@@ -72,10 +72,16 @@ function chapterContent(c){
  return body;
 }
 function renderDetail(){
- $('detail-title').textContent=chapters[selected]?tr(...chapters[selected].label):tr('All projects','Todos os projetos');
- $('detail-content').replaceChildren(...(chapters[selected]?[chapterContent(chapters[selected])]:chapters.filter(c=>c.keys.length).map(chapterContent)));
+ if(detailKind==='cv'){
+  $('detail-title').textContent=tr('Curriculum vitae','Curriculum vitae');
+  const frame=node('iframe');frame.title='CV';frame.src='../resume-site-only/';frame.className='cv-frame';
+  $('detail-content').replaceChildren(frame,external(tr('Open CV in new tab','Abrir CV em novo separador'),'../resume-site-only/'));return;
+ }
+ const c=detailKind==='all'?null:chapters[selected];
+ $('detail-title').textContent=c?tr(...c.label):tr('All projects','Todos os projetos');
+ $('detail-content').replaceChildren(...(c?[chapterContent(c)]:chapters.filter(c=>c.keys.length).map(chapterContent)));
 }
-function openDetail(){lastDetailFocus=document.activeElement;detailOpen=true;renderDetail();$('detail-panel').hidden=false;$('detail-title').focus()}
+function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();$('detail-panel').hidden=false;$('detail-title').focus()}
 function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
 function renderReading(){
  $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
@@ -88,7 +94,7 @@ function showReading(){
  target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
 }
 function returnWorld(){
- if(!readingOpen)return;readingOpen=false;$('reading').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);render();world?.refresh();$('reading-toggle').focus();
+ if(!readingOpen)return;readingOpen=false;$('reading').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);$('reading-toggle').textContent=tr('Reading view','Versão de leitura');world?.refresh();$('reading-toggle').focus();
 }
 function render(){
  document.documentElement.lang=lang;
@@ -112,7 +118,7 @@ function render(){
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
  if(detailOpen)renderDetail();
 }
-function select(i){selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&document.activeElement?.closest('#landmarks'))active.focus({preventScroll:true})}
+function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
 $('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
@@ -122,6 +128,10 @@ $('zoom-in').addEventListener('click',()=>world?.zoomBy(1.2));$('zoom-out').addE
 $('close-detail').addEventListener('click',()=>closeDetail());$('return-world').addEventListener('click',returnWorld);
 $('reading-toggle').addEventListener('click',e=>{if(!world)return;e.preventDefault();if(readingOpen)returnWorld();else showReading()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detailOpen&&!readingOpen)closeDetail()});
+document.querySelector('.hud a[href="../home/#projects"]').addEventListener('click',e=>{if(!world||readingOpen)return;e.preventDefault();openDetail('all')});
+document.querySelector('.hud a[href="../resume-site-only/"]').addEventListener('click',e=>{if(!world||readingOpen)return;e.preventDefault();openDetail('cv')});
+document.querySelector('.hud .brand').addEventListener('click',e=>{if(!world||readingOpen)return;e.preventDefault();select(-1)});
+
 function exit(){
  request++;loading=false;closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
  $('experience').hidden=true;$('entry').hidden=false;$('enter').disabled=false;$('enter').focus();
