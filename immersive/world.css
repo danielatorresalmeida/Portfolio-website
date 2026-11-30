@@ -71,3 +71,17 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 .lab-cards article strong{font-size:.9em}
 .lab-cards article p{color:var(--lab-muted);font-size:.78em;margin:.4em 0 0}
 @media(max-width:420px){.lab-preview[data-device=tablet]{width:100%}.lab-cards article{padding:.45em .3em}}
+
+/* Task exhibit: native form and shared task list. */
+.task-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.45rem;margin:1rem 0}
+.task-form label{display:flex;flex-direction:column;align-items:stretch;gap:.35rem;flex:1 1 180px;min-width:0}
+.task-form input[type=text]{min-height:44px;width:100%;font:inherit;color:var(--ink);background:#12271f;border:1px solid #819483;border-radius:6px;padding:.55rem .65rem}
+.task-form input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.task-form button{margin:0}
+.task-list{list-style:none;padding:0;display:grid;gap:.45rem;max-height:360px;overflow:auto;overscroll-behavior:contain}
+.task-list .task-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;border:1px solid var(--line);border-radius:6px;padding:.45rem;background:#233b31}
+.task-row label{flex:1 1 130px;min-width:0;overflow-wrap:anywhere;align-items:center}
+.task-row label input{flex-shrink:0;width:1.15rem;height:1.15rem}
+.task-row label.task-done span{text-decoration:line-through;color:var(--muted)}
+.task-row button{font-size:.82rem;padding:.4rem .65rem;margin:0}
+.task-lab progress{margin-top:.5rem}
