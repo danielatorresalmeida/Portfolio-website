@@ -19,7 +19,7 @@ const tr=(en,pt)=>lang==='pt-PT'?pt:en;
 let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null,detailKind='chapter';
 let apiRole='member',apiPlan=requestPlan(apiRole),apiIndex=-1,apiProgress=0,apiRunning=false,apiRAF=0;
 const apiReduced=matchMedia('(prefers-reduced-motion: reduce)');
-const apiRoleNames={member:['Project member','Membro do projeto'],visitor:['Non-member','Sem permissão'],anonymous:['Not signed in','Sem autenticação']};
+const apiRoleNames={member:['Project member','Membro do projeto'],viewer:['Viewer · attempt to edit','Leitor · tentativa de alteração'],visitor:['Non-member · attempt to read','Sem acesso · tentativa de leitura'],anonymous:['Not signed in','Sem autenticação']};
 function stopAPI(){cancelAnimationFrame(apiRAF);apiRAF=0;apiRunning=false}
 function setAPIRole(role){if(!roles.includes(role))return;stopAPI();apiRole=role;apiPlan=requestPlan(role);apiIndex=-1;apiProgress=0;syncAPI()}
 function apiStep(){stopAPI();apiIndex=apiIndex>=apiPlan.steps.length-1?0:apiIndex+1;apiProgress=0;syncAPI()}
@@ -47,14 +47,14 @@ function syncAPI(){
   apiPlan.steps.forEach((s,i)=>{const li=node('li',tr(...s.label));li.dataset.stage=i<apiIndex?'complete':i===apiIndex?'active':'waiting';if(i===apiIndex)li.setAttribute('aria-current','step');list.append(li)});
   host.querySelector('[data-api-status]').textContent=apiIndex<0?tr('Ready to send a request.','Pronto para enviar um pedido.'):tr(...apiPlan.steps[apiIndex].label);
   const output=host.querySelector('[data-api-result]');output.hidden=!finished;
-  if(finished)output.textContent=apiPlan.status+' '+({200:'OK',401:'Unauthorized',403:'Forbidden'}[apiPlan.status])+'\n'+JSON.stringify(apiPlan.body,null,2);
+  if(finished)output.textContent=apiPlan.status+' '+({200:'OK',401:'Unauthorized',403:'Forbidden',404:'Not Found'}[apiPlan.status])+'\n'+JSON.stringify(apiPlan.body,null,2);
  }
  if(selected===4)$('world-status').textContent=apiIndex<0?tr('Click the client to send a request · choose a scenario in the panel','Clica no cliente para enviar um pedido · escolhe um cenário no painel'):tr(...apiPlan.steps[apiIndex].label);
  world?.refreshAPI();
 }
 function apiExhibit(){
  const section=node('section');section.className='inline-exhibit api-lab';section.dataset.apiLab='';
- section.append(node('h3',tr('Follow an API request','Acompanhar um pedido à API')),node('p',tr('Choose a scenario and follow the request through the 3D architecture. This is a local educational simulation, not a live DevFlow Hub endpoint or its exact permission policy.','Escolhe um cenário e acompanha o pedido pela arquitetura 3D. Esta é uma simulação educativa local, não um endpoint ativo do DevFlow Hub nem a sua política exata de permissões.')));
+ section.append(node('h3',tr('Follow an API request','Acompanhar um pedido à API')),node('p',tr('Choose a scenario and follow the request through the 3D architecture. This is a local educational simulation, not a live DevFlow Hub endpoint. Response scenarios reflect its documented rules; internal permission queries are abstracted.','Escolhe um cenário e acompanha o pedido pela arquitetura 3D. Esta é uma simulação educativa local, não um endpoint ativo do DevFlow Hub. Os cenários seguem as regras documentadas; as consultas internas de permissões são abstraídas.')));
  const controls=node('div');controls.className='lab-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label',tr('Request scenario','Cenário do pedido'));
  for(const role of roles){const b=button(tr(...apiRoleNames[role]),()=>setAPIRole(role));b.dataset.apiRole=role;controls.append(b)}
  const actions=node('div');actions.className='lab-controls';
@@ -244,7 +244,21 @@ function chapterContent(c){
   article.append(node('h3',p.name),node('p',localize(p.status,lang)),node('p',localize(p.short,lang)),node('p',p.stack.join(' · ')));
   if(p.contribution)article.append(node('p',localize(p.contribution,lang)));
   if(p.features?.length){const ul=node('ul');for(const f of p.features)ul.append(node('li',localize(f,lang)));article.append(ul)}
-  if(p.image){const img=node('img');img.src='../'+p.image;img.alt=p.alt;img.loading='lazy';article.append(img)}
+  if(key==='devflow'){
+   const evidence=node('div');evidence.className='devflow-evidence';
+   evidence.append(node('h4',tr('Real application walkthrough','Aplicação real em funcionamento')),node('p',tr('Local PostgreSQL demo · Phase 2 · 20 September 2026. Captures are evidence, not a live deployment.','Demo local PostgreSQL · Fase 2 · 20 de setembro de 2026. Capturas reais, não uma instalação pública.')));
+   const screenshots=[['dashboard',['Dashboard','Dashboard']],['project',['Project management','Gestão de projetos']],['task',['Task management','Gestão de tarefas']],['viewer-access',['Viewer permissions','Permissões de leitura']]];
+   const root='https://github.com/danielatorresalmeida/DevFlow_Hub/blob/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/screenshots/';
+   const raw='https://raw.githubusercontent.com/danielatorresalmeida/DevFlow_Hub/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/screenshots/';
+   const figure=node('figure'),img=node('img'),caption=node('figcaption'),fallback=external(tr('Open original evidence','Abrir evidência original'),root+'dashboard.png');
+   img.loading='lazy';img.referrerPolicy='no-referrer';figure.append(img,caption,fallback);
+   const controls=node('div');controls.className='lab-controls';
+   function choose(n){const [id,label]=screenshots[n];img.hidden=false;img.alt=tr(...label);img.src=raw+id+'.png';caption.textContent=tr(...label);fallback.href=root+id+'.png';for(const [i,b] of [...controls.children].entries())b.setAttribute('aria-pressed',String(i===n))}
+   img.addEventListener('error',()=>{img.hidden=true});screenshots.forEach(([,label],i)=>controls.append(button(tr(...label),()=>choose(i))));
+   evidence.append(controls,figure);choose(0);
+   evidence.append(node('p',tr('Phase 2 validation: 283 backend tests and 53 frontend tests; CI passed. Reviewer approval and integration are still pending.','Validação da Fase 2: 283 testes backend e 53 frontend; CI concluída com sucesso. Aprovação da revisão e integração ainda pendentes.')),external(tr('Local demo guide','Guia da demo local'),'https://github.com/danielatorresalmeida/DevFlow_Hub/blob/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/DEMO.md'));
+   article.append(evidence);
+  }else if(p.image){const img=node('img');img.src='../'+p.image;img.alt=p.alt;img.loading='lazy';article.append(img)}
   const actions=node('div');actions.className='scene-links';actions.append(external(tr('Source code · new tab','Código-fonte · novo separador'),p.repo));
   if(p.review)actions.append(external('PR #53',p.review));
   if(p.demo&&key!=='portfolio')actions.append(external(p.demoLabel?localize(p.demoLabel,lang):tr('Original demo · new tab','Demo original · novo separador'),p.demo));
