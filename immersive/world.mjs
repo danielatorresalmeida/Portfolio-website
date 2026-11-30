@@ -1,4 +1,5 @@
 import {profile,localize} from '../resume/data/base.mjs';
+import {whiteNotes,blackSlots,noteName,createInstrument,newFishingGame,castAt,gridSize} from './playables.mjs';
 const chapters=[
  {id:'music',label:['Before Code','Antes do código'],text:['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'],keys:[],color:0x9c7d53},
  {id:'logic',label:['Thinking in Logic','Pensar em lógica'],text:['Rules, choices and program state: the foundations of a working application.','Regras, escolhas e estado: os fundamentos de uma aplicação funcional.'],keys:['penguin'],color:0x789486},
@@ -12,7 +13,38 @@ const $=id=>document.getElementById(id);
 let lang='en';try{if(localStorage.getItem('portfolio-language')==='pt-PT')lang='pt-PT'}catch{}
 const tr=(en,pt)=>lang==='pt-PT'?pt:en;
 let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null,detailKind='chapter';
-const demoState={score:0,turns:5,tasks:[true,false,false],role:'member'};
+const demoState={tasks:[true,false,false],role:'member'};
+let fishing=newFishingGame(),lastNote=null,noteError=false,noteToken=0;
+const instrument=createInstrument();
+function syncNote(){
+ for(const status of document.querySelectorAll('[data-piano-status]'))status.textContent=noteError?tr('Audio unavailable in this browser.','Áudio indisponível neste navegador.'):lastNote===null?tr('Select a key to play a note.','Seleciona uma tecla para tocar uma nota.'):tr('Last note: ','Última nota: ')+noteName(lastNote,lang==='pt-PT');
+}
+function playNote(midi){
+ lastNote=midi;noteError=false;const token=++noteToken;syncNote();world?.pressNote(midi);
+ instrument.play(midi).catch(()=>{if(token===noteToken){noteError=true;syncNote()}});
+}
+function fishingSummary(){return tr('Score: ','Pontuação: ')+fishing.score+' · '+tr('Turns: ','Jogadas: ')+fishing.turns}
+function syncFishing(){
+ for(const cell of document.querySelectorAll('[data-fishing-cell]')){
+  const index=Number(cell.dataset.fishingCell),result=fishing.cells[index];
+  cell.dataset.result=result;cell.textContent=result==='fish'?'◆':result==='empty'?'·':'~';
+  cell.setAttribute('aria-label',tr('Row ','Linha ')+(Math.floor(index/gridSize)+1)+tr(', column ',', coluna ')+(index%gridSize+1)+' · '+(result==='fish'?tr('Fish caught','Peixe apanhado'):result==='empty'?tr('Empty','Sem peixe'):tr('Unexplored water','Água por explorar')));
+  cell.disabled=fishing.turns===0||result!=='water';
+ }
+ for(const status of document.querySelectorAll('[data-fishing-status]')){
+  const result=fishing.last?.result;
+  status.textContent=fishingSummary()+(result?' · '+(result==='fish'?tr('Fish caught!','Peixe apanhado!'):tr('No fish this time.','Desta vez não havia peixe.')):'')+(fishing.turns===0?' · '+tr('Game over','Fim do jogo'):'');
+ }
+ world?.refreshGame();
+}
+function cast(index){
+ if(!castAt(fishing,index))return;
+ const wasFocused=document.activeElement?.matches('[data-fishing-cell]');
+ const parent=wasFocused?document.activeElement.closest('.fishing-exhibit'):null;
+ syncFishing();
+ if(parent)(parent.querySelector('[data-fishing-cell]:not(:disabled)')||parent.querySelector('[data-fishing-reset]'))?.focus({preventScroll:true});
+}
+function resetFishing(){fishing=newFishingGame();syncFishing()}
 const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el};
 function link(label,url){const a=node('a',label);a.href=url;return a}
 function button(label,fn){const b=node('button',label);b.type='button';b.addEventListener('click',()=>fn());return b}
@@ -21,12 +53,26 @@ function localExhibit(c){
  const section=node('section');section.className='inline-exhibit';
  const status=node('p');status.setAttribute('role','status');
  const data=node('pre');
- if(c.id==='logic'){
-  section.append(node('h3',tr('Rules and state','Regras e estado')),node('p',tr('Local JavaScript illustration, not the original C game.','Ilustração local em JavaScript, não o jogo original em C.')));
-  const cast=button(tr('Cast the line','Lançar a linha'),()=>{if(demoState.turns>0){demoState.turns--;demoState.score+=10;update()}});
-  const reset=button(tr('Reset','Reiniciar'),()=>{demoState.score=0;demoState.turns=5;update()});
-  function update(){cast.disabled=!demoState.turns;status.textContent=tr('Score: ','Pontuação: ')+demoState.score+' · '+tr('Turns: ','Jogadas: ')+demoState.turns;data.textContent=JSON.stringify({score:demoState.score,turns:demoState.turns,gameOver:!demoState.turns},null,2)}
-  section.append(cast,reset,status,data);update();
+ if(c.id==='music'){
+  section.append(node('h3',tr('Play the piano','Tocar piano')),node('p',tr('Play individual notes on the 3D piano or use this keyboard. Sound is synthesised locally and starts only when you play.','Toca notas individuais no piano 3D ou neste teclado. O som é sintetizado localmente e só começa quando tocas.')));
+  const keys=node('div');keys.className='piano-keys';keys.setAttribute('role','group');keys.setAttribute('aria-label',tr('Piano keys','Teclas do piano'));
+  whiteNotes.forEach((midi,i)=>{
+   const key=button(noteName(midi,lang==='pt-PT'),()=>playNote(midi));key.className='piano-white';key.style.setProperty('--key-index',i);keys.append(key);
+   if(blackSlots.includes(i)){const black=button(noteName(midi+1,lang==='pt-PT'),()=>playNote(midi+1));black.className='piano-black';black.style.setProperty('--key-index',i);keys.append(black)}
+  });
+  status.dataset.pianoStatus='';status.textContent=lastNote===null?tr('Select a key to play a note.','Seleciona uma tecla para tocar uma nota.'):tr('Last note: ','Última nota: ')+noteName(lastNote,lang==='pt-PT');
+  section.append(keys,status);
+ }else if(c.id==='logic'){
+  section.classList.add('fishing-exhibit');
+  section.append(node('h3',tr('Fishing grid · rules and state','Grelha de pesca · regras e estado')),node('p',tr('Choose an unexplored square. Find hidden fish in five attempts. This is an original JavaScript mini-game inspired by the C project, not a port of the original.','Escolhe uma casa por explorar. Encontra peixes escondidos em cinco tentativas. Este é um minijogo original em JavaScript inspirado no projeto em C, não uma conversão do original.')));
+  const grid=node('div');grid.className='fishing-grid';grid.setAttribute('role','group');grid.setAttribute('aria-label',tr('Fishing grid','Grelha de pesca'));
+  fishing.cells.forEach((result,index)=>{
+   const cell=button(result==='fish'?'◆':result==='empty'?'·':'~',()=>cast(index));cell.dataset.fishingCell=index;cell.dataset.result=result;
+   cell.disabled=fishing.turns===0||result!=='water';cell.setAttribute('aria-label',tr('Row ','Linha ')+(Math.floor(index/gridSize)+1)+tr(', column ',', coluna ')+(index%gridSize+1)+' · '+(result==='fish'?tr('Fish caught','Peixe apanhado'):result==='empty'?tr('Empty','Sem peixe'):tr('Unexplored water','Água por explorar')));grid.append(cell)
+  });
+  status.dataset.fishingStatus='';status.textContent=fishingSummary();
+  const reset=button(tr('Reset game','Reiniciar jogo'),resetFishing);reset.dataset.fishingReset='';
+  section.append(grid,status,reset);
  }else if(c.id==='interaction'){
   section.append(node('h3',tr('State and events','Estado e eventos')),node('p',tr('Simplified local task example.','Exemplo local simplificado de tarefas.')));
   const progress=node('progress');progress.max=3;progress.setAttribute('aria-label',tr('Task completion','Tarefas concluídas'));
@@ -81,14 +127,14 @@ function renderDetail(){
  $('detail-title').textContent=c?tr(...c.label):tr('All projects','Todos os projetos');
  $('detail-content').replaceChildren(...(c?[chapterContent(c)]:chapters.filter(c=>c.keys.length).map(chapterContent)));
 }
-function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();$('detail-panel').hidden=false;$('detail-title').focus()}
+function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();$('detail-panel').hidden=false;$('detail-title').focus()}
 function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
 function renderReading(){
  $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
 }
 function showReading(){
  if(!world||readingOpen)return;
- readingOpen=true;renderReading();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
+ readingOpen=true;renderReading();syncFishing();syncNote();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
  $('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
  const target=selected<0?$('reading-title'):$('reading-'+chapters[selected].id);
  target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
@@ -96,7 +142,9 @@ function showReading(){
 function returnWorld(){
  if(!readingOpen)return;readingOpen=false;$('reading').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);$('reading-toggle').textContent=tr('Reading view','Versão de leitura');world?.refresh();$('reading-toggle').focus();
 }
+function updateWorldStatus(){ $('world-status').textContent=selected===0?tr('Click piano keys to play · drag to rotate · scroll to zoom','Clica nas teclas para tocar · arrasta para rodar · roda do rato para zoom'):selected===1?tr('Click the terminal grid to fish · drag to rotate · scroll to zoom','Clica na grelha do terminal para pescar · arrasta para rodar · roda do rato para zoom'):tr('Drag to rotate · scroll or pinch to zoom · select a landmark','Arrasta para rodar · roda do rato ou pinça para zoom · seleciona um espaço')}
 function render(){
+ updateWorldStatus();
  document.documentElement.lang=lang;
  document.title=tr('From Music to Software | Torres Almeida Digital','Da música ao software | Torres Almeida Digital');
  for(const el of document.querySelectorAll('[data-en][data-pt]'))el.textContent=tr(el.dataset.en,el.dataset.pt);
@@ -113,14 +161,15 @@ function render(){
  $('scene-description').textContent=c?tr(...c.text):tr('Select a landmark or a chapter below. Explore the world from different angles.','Seleciona um espaço ou capítulo. Explora o mundo de diferentes ângulos.');
  if(c){
   links.append(button(tr('Explore chapter','Explorar capítulo'),openDetail));
-  if(c.id==='music')links.append(button(tr('Discover logic','Descobrir lógica'),()=>select(1)));
+  if(c.id==='music'){links.append(button(tr('Play piano','Tocar piano'),openDetail),button(tr('Discover logic','Descobrir lógica'),()=>select(1)));}
+  if(c.id==='logic')links.append(button(tr('Play fishing game','Jogar à pesca'),openDetail));
  }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
- if(detailOpen)renderDetail();
+ if(detailOpen)renderDetail();syncFishing();syncNote();
 }
 function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
-$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
+$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
 $('left').addEventListener('click',()=>world?.orbit(-1));
 $('right').addEventListener('click',()=>world?.orbit(1));
@@ -133,7 +182,7 @@ document.querySelector('.hud a[href="../resume-site-only/"]').addEventListener('
 document.querySelector('.hud .brand').addEventListener('click',e=>{if(!world||readingOpen)return;e.preventDefault();select(-1)});
 
 function exit(){
- request++;loading=false;closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
+ request++;loading=false;noteToken++;instrument.dispose();closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
  $('experience').hidden=true;$('entry').hidden=false;$('enter').disabled=false;$('enter').focus();
 }
 $('exit').addEventListener('click',exit);
@@ -146,7 +195,7 @@ $('enter').addEventListener('click',async()=>{
   if(token!==request)return;
   $('entry').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);selected=-1;render();
   world=createWorld(T);$('overview').focus();
-  $('world-status').textContent=tr('Drag to rotate · scroll or pinch to zoom · select a landmark','Arrasta para rodar · roda do rato ou pinça para zoom · seleciona um espaço');
+  updateWorldStatus();
   $('entry-status').textContent='';
  }catch(error){console.warn('3D world unavailable',error);exit();$('entry-status').textContent=tr('3D is unavailable. You can still browse all chapters below.','O 3D não está disponível. Podes consultar todos os capítulos abaixo.')}
  finally{loading=false;$('enter').disabled=false}
@@ -160,7 +209,9 @@ function createWorld(T){
  renderer.domElement.setAttribute('aria-hidden','true');mount.append(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0xe5e2d6);
  const camera=new T.OrthographicCamera(-12,12,9,-9,.1,120);
- const resources=new Set(),hits=[],centers=[],markers=[];
+ const resources=new Set(),hits=[],centers=[],markers=[],pianoKeys=new Map();
+ let terminalTexture=null,terminalCanvas=null;
+ const keyHighlight=new T.MeshBasicMaterial({color:0xe2b86c,toneMapped:false});resources.add(keyHighlight);
  const track=x=>{resources.add(x);return x};
  const mat=color=>track(new T.MeshStandardMaterial({color,roughness:.8}));
  const dark=mat(0x20382d),ivory=mat(0xf0e7d3),gold=mat(0xb79a61),wood=mat(0x795b43),screen=mat(0x183e43),mint=mat(0xb9d7bf);
@@ -185,10 +236,36 @@ function createWorld(T){
  function piano(g,i){
   box(g,2.55,.35,1.25,0,1,.03,dark,i);
   box(g,2.55,.2,.88,0,.96,.98,wood,i);
-  for(let k=0;k<13;k++)box(g,.17,.08,.72,(k-6)*.18,1.11,.99,ivory,i);
-  for(const k of [0,1,3,4,5,7,8,10,11])box(g,.095,.1,.4,(k-5.5)*.18,1.18,.76,dark,i);
+  function key(w,h,d,x,y,z,material,midi){
+   const obj=box(g,w,h,d,x,y,z,material,i);
+   if(i===0){obj.userData.note=midi;pianoKeys.set(midi,{obj,material,y,until:0})}
+  }
+  whiteNotes.forEach((midi,k)=>key(.17,.08,.72,(k-6)*.18,1.11,.99,ivory,midi));
+  for(const k of blackSlots)key(.095,.1,.4,(k-5.5)*.18,1.18,.76,dark,whiteNotes[k]+1);
   for(const x of [-1,1])for(const z of [-.4,.4])box(g,.13,.8,.13,x,.4,z,wood,i);
   box(g,1.2,.15,.58,0,.55,1.72,wood,i);box(g,.75,.4,.06,0,1.46,-.35,ivory,i);
+ }
+ function paintTerminal(){
+  if(!terminalCanvas)return;
+  const ctx=terminalCanvas.getContext('2d');ctx.fillStyle='#0a221e';ctx.fillRect(0,0,640,420);
+  ctx.fillStyle='#cde6cf';ctx.font='bold 25px monospace';ctx.fillText('PENGUIN / MINI-GAME',24,38);
+  for(let n=0;n<fishing.cells.length;n++){
+   const x=26+(n%5)*64,y=64+Math.floor(n/5)*64,result=fishing.cells[n];
+   ctx.fillStyle=result==='fish'?'#bd9a55':result==='empty'?'#465e54':'#1b4b45';ctx.fillRect(x,y,59,59);
+   ctx.fillStyle='#f1ede4';ctx.font='bold 30px monospace';ctx.textAlign='center';ctx.fillText(result==='fish'?'◆':result==='empty'?'·':'~',x+29,y+39);ctx.textAlign='left';
+  }
+  ctx.fillStyle='#cde6cf';ctx.font='bold 23px monospace';ctx.fillText(tr('SCORE','PONTOS'),380,120);ctx.font='bold 40px monospace';ctx.fillText(String(fishing.score),380,167);
+  ctx.font='bold 23px monospace';ctx.fillText(tr('TURNS','JOGADAS'),380,230);ctx.font='bold 40px monospace';ctx.fillText(String(fishing.turns),380,277);
+  ctx.font='17px monospace';ctx.fillText(fishing.turns?tr('Click a square','Escolhe uma casa'):tr('Game over','Fim do jogo'),380,330);
+  ctx.fillStyle='#b79a61';ctx.fillRect(375,347,230,40);ctx.fillStyle='#172c24';ctx.font='bold 18px monospace';ctx.fillText(tr('RESET','REINICIAR'),390,373);
+  terminalTexture.needsUpdate=true;
+ }
+ function terminal(g,i,x,y,z,w,h){
+  box(g,w+.12,h+.12,.18,x,y,z,dark,i);
+  terminalCanvas=document.createElement('canvas');terminalCanvas.width=640;terminalCanvas.height=420;
+  terminalTexture=track(new T.CanvasTexture(terminalCanvas));terminalTexture.colorSpace=T.SRGBColorSpace;terminalTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const surface=mesh(g,new T.PlaneGeometry(w,h),track(new T.MeshBasicMaterial({map:terminalTexture,toneMapped:false})),x,y,z+.115,i);
+  surface.userData.terminal=true;paintTerminal();
  }
  function display(g,i,x,y,z,w,h){
   box(g,w+.12,h+.12,.18,x,y,z,dark,i);box(g,w,h,.035,x,y,z+.11,screen,i);
@@ -204,7 +281,7 @@ function createWorld(T){
   line(scene,[0,.05,0],[x,.05,z],.075,gold,i);
   const marker=cylinder(g,.19,.22,0,2.95,0,gold,i);markers.push(marker);
   if(i===0){piano(g,i)}
-  else if(i===1){box(g,2.7,.18,1.35,0,.9,0,wood,i);for(const a of [-1,1])box(g,.15,.78,.15,a,.45,-.4,dark,i);box(g,1.7,1.28,.65,0,1.68,-.24,ivory,i);display(g,i,0,1.68,.12,1.4,.93);box(g,1.52,.14,.55,0,1.08,.66,dark,i);for(let k=0;k<8;k++)box(g,.13,.06,.16,(k-3.5)*.17,1.19,.66,ivory,i)}
+  else if(i===1){box(g,2.7,.18,1.35,0,.9,0,wood,i);for(const a of [-1,1])box(g,.15,.78,.15,a,.45,-.4,dark,i);box(g,1.7,1.28,.65,0,1.68,-.24,ivory,i);terminal(g,i,0,1.68,.12,1.4,.93);box(g,1.52,.14,.55,0,1.08,.66,dark,i);for(let k=0;k<8;k++)box(g,.13,.06,.16,(k-3.5)*.17,1.19,.66,ivory,i)}
   else if(i===2){display(g,i,-.45,1.6,-.25,2.4,1.45);box(g,.18,1,.2,-.45,.7,-.25,dark,i);display(g,i,1.05,.9,.35,.78,1.1);display(g,i,1.55,.56,.85,.4,.7)}
   else if(i===3){display(g,i,0,1.6,0,2.75,1.65);box(g,.58,.8,.55,0,.5,0,dark,i);for(let j=0;j<3;j++){box(g,.48,.35,.4,(j-1)*.8,.3,1.05,ivory,i);box(g,.25,.05,.03,(j-1)*.8,.35,1.27,mint,i)}}
   else if(i===4){const pts=[[-1.25,.75,0],[0,1.8,0],[1.25,.75,0],[0,.55,1]];for(const [a,b] of [[0,1],[1,2],[1,3]])line(g,pts[a],pts[b],.055,gold,i);for(let j=0;j<3;j++)box(g,.65,.65,.65,...pts[j],dark,i);for(let j=0;j<3;j++)cylinder(g,.4,.15,0,.35+j*.17,1,mint,i)}
@@ -229,7 +306,8 @@ function createWorld(T){
   if(!moving){target.copy(goal);zoom=goalZoom;angle=goalAngle;lastTime=0}
   camera.zoom=zoom;camera.updateProjectionMatrix();
   camera.position.set(target.x+Math.sin(angle)*24,target.y+23,target.z+Math.cos(angle)*24);camera.lookAt(target);renderer.render(scene,camera);
-  if(moving)schedule();
+  let keysMoving=false;for(const key of pianoKeys.values()){if(key.until){if(now>=key.until){key.obj.material=key.material;key.obj.position.y=key.y;key.until=0;schedule()}else keysMoving=true}}
+  if(moving||keysMoving)schedule();
  }
  function schedule(){if(!disposed&&!raf)raf=requestAnimationFrame(draw)}
  function focus(i){
@@ -239,7 +317,27 @@ function createWorld(T){
  function resize(){const w=mount.clientWidth,h=mount.clientHeight;if(!w||!h)return;const aspect=w/h,half=Math.max(12.7,12.7/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;renderer.setSize(w,h,false);schedule()}
  const obs=new ResizeObserver(resize);obs.observe(mount);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
- function pick(e){const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return;pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(hits,false)[0];if(hit)select(hit.object.userData.index)}
+ function pressNote(midi){
+  const key=pianoKeys.get(midi);if(!key)return;
+  key.until=performance.now()+180;key.obj.material=keyHighlight;if(!reduced.matches)key.obj.position.y=key.y-.045;schedule();
+ }
+ function pick(e){
+  const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return;
+  pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);
+  const hit=ray.intersectObjects(hits,false)[0];if(!hit)return;
+  const data=hit.object.userData;
+  if(data.index!==selected){select(data.index);return}
+  if(data.note!==undefined){playNote(data.note);return}
+  if(data.terminal&&hit.uv){
+   const x=hit.uv.x*640,y=(1-hit.uv.y)*420;
+   if(x>=375&&x<=605&&y>=347&&y<=387){resetFishing();return}
+   const col=Math.floor((x-26)/64),row=Math.floor((y-64)/64);
+   if(col>=0&&col<5&&row>=0&&row<5&&(x-26)%64<59&&(y-64)%64<59){cast(row*5+col);return}
+   openDetail();return;
+  }
+  // A second click opens the exhibit without resetting the camera.
+  openDetail();
+ }
  function lost(e){e.preventDefault();exit();$('entry-status').textContent=tr('3D rendering stopped. The reading view remains available.','A renderização 3D foi interrompida. A versão de leitura continua disponível.')}
  const canvas=renderer.domElement,points=new Map();let dragged=false;
  function down(e){if(e.button!==0&&e.pointerType==='mouse')return;if(!points.size)dragged=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});canvas.setPointerCapture(e.pointerId)}
@@ -260,5 +358,5 @@ function createWorld(T){
  function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
  resize();focus(-1);
- return{focus,zoomBy,refresh:resize,orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
+ return{focus,zoomBy,refresh:resize,pressNote,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
