@@ -1,6 +1,7 @@
 import {profile,localize} from '../resume/data/base.mjs';
 import {whiteNotes,blackSlots,noteName,createInstrument,newFishingGame,castAt,gridSize} from './playables.mjs';
 import {devices,initialLab,changeLab,layoutFor,screenAction,drawLab} from './interface-lab.mjs';
+import {initialTasks,loadTasks,saveTasks,visibleTasks,taskCounts,changeTasks,drawTasks,taskScreenAction} from './task-lab.mjs';
 let lab=initialLab();
 const chapters=[
  {id:'music',label:['Before Code','Antes do código'],text:['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'],keys:[],color:0x9c7d53},
@@ -15,7 +16,9 @@ const $=id=>document.getElementById(id);
 let lang='en';try{if(localStorage.getItem('portfolio-language')==='pt-PT')lang='pt-PT'}catch{}
 const tr=(en,pt)=>lang==='pt-PT'?pt:en;
 let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null,detailKind='chapter';
-const demoState={tasks:[true,false,false],role:'member'};
+const demoState={role:'member'};
+let taskState;try{taskState=loadTasks(localStorage,lang==='pt-PT')}catch{taskState=initialTasks(lang==='pt-PT')}
+let taskStorageOK=true;
 let fishing=newFishingGame(),lastNote=null,noteError=false,noteToken=0;
 const instrument=createInstrument();
 function syncNote(){
@@ -95,6 +98,61 @@ function interfaceExhibit(){
  preview.append(node('strong','TORRES ALMEIDA.'),nav,projects,about);
  section.append(controls,status,preview);return section;
 }
+function taskChange(action,value){
+ const next=changeTasks(taskState,action,value);if(next===taskState)return false;
+ taskState=next;
+ if(['add','edit','toggle','delete'].includes(action)){try{taskStorageOK=saveTasks(localStorage,taskState)}catch{taskStorageOK=false}}
+ syncTasks();return true;
+}
+function syncTasks(){
+ const counts=taskCounts(taskState);
+ for(const host of document.querySelectorAll('[data-task-lab]')){
+  for(const b of host.querySelectorAll('[data-task-filter]'))b.setAttribute('aria-pressed',String(b.dataset.taskFilter===taskState.filter));
+  const status=host.querySelector('[data-task-status]');
+  status.textContent=counts.done+'/'+counts.total+' '+tr('complete','concluídas')+' · '+counts.pending+' '+tr('pending','pendentes')+(!taskStorageOK?' · '+tr('Storage unavailable; changes last for this visit.','Armazenamento indisponível; alterações apenas nesta visita.'):'');
+  const progress=host.querySelector('progress');progress.max=Math.max(1,counts.total);progress.value=counts.done;
+  const list=host.querySelector('[data-task-list]'),focused=document.activeElement?.closest('[data-task-list]')===list?document.activeElement.dataset.taskFocus:null;
+  list.replaceChildren();
+  for(const t of visibleTasks(taskState)){
+   const row=node('li');row.className='task-row';
+   const label=node('label'),check=node('input');check.type='checkbox';check.checked=t.done;check.dataset.taskFocus='toggle-'+t.id;check.addEventListener('change',()=>taskChange('toggle',t.id));
+   label.append(check,node('span',t.title));if(t.done)label.className='task-done';
+   const edit=button(tr('Edit','Editar'),()=>editTaskForm(host,t.id));edit.dataset.taskFocus='edit-'+t.id;edit.setAttribute('aria-label',tr('Edit ','Editar ')+t.title);
+   const del=button(tr('Delete','Eliminar'),()=>taskChange('delete',t.id));del.dataset.taskFocus='delete-'+t.id;del.setAttribute('aria-label',tr('Delete ','Eliminar ')+t.title);
+   row.append(label,edit,del);list.append(row);
+  }
+  if(!list.children.length)list.append(node('li',tr('No tasks in this view.','Sem tarefas nesta vista.')));
+  if(focused){const target=[...list.querySelectorAll('[data-task-focus]')].find(el=>el.dataset.taskFocus===focused);(target||host.querySelector('[data-task-input]'))?.focus({preventScroll:true})}
+ }
+ world?.refreshTasks();
+ if(selected===3)$('world-status').textContent=tr('Click the monitor to manage tasks','Clica no monitor para gerir tarefas')+' · '+counts.done+'/'+counts.total+' '+tr('complete','concluídas');
+}
+function editTaskForm(host,id=null){
+ const form=host.querySelector('form'),input=host.querySelector('[data-task-input]'),task=taskState.items.find(t=>t.id===id);
+ form.dataset.editId=task?String(task.id):'';input.value=task?.title||'';
+ form.querySelector('[data-task-submit]').textContent=task?tr('Save','Guardar'):tr('Add task','Adicionar tarefa');
+ form.querySelector('[data-task-cancel]').hidden=!task;
+ input.focus({preventScroll:true});input.scrollIntoView({block:'nearest'});
+}
+function taskExhibit(){
+ const section=node('section');section.className='inline-exhibit task-lab';section.dataset.taskLab='';
+ section.append(node('h3',tr('Task Manager · interactive exhibit','Gestor de tarefas · demonstração interativa')),node('p',tr('Manage example tasks directly on the 3D monitor or here. This local exhibit is inspired by the original app; it does not connect to your account. Tasks are stored in this browser when available.','Gere tarefas de exemplo no monitor 3D ou aqui. Esta demonstração local inspira-se na aplicação original; não se liga à tua conta. As tarefas são guardadas neste navegador quando possível.')));
+ const form=node('form');form.className='task-form';form.dataset.editId='';
+ const label=node('label',tr('Task name','Nome da tarefa')),input=node('input');input.type='text';input.required=true;input.maxLength=80;input.dataset.taskInput='';label.append(input);
+ const submit=node('button',tr('Add task','Adicionar tarefa'));submit.type='submit';submit.dataset.taskSubmit='';
+ const cancel=button(tr('Cancel','Cancelar'),()=>editTaskForm(section));cancel.dataset.taskCancel='';cancel.hidden=true;
+ form.append(label,submit,cancel);form.addEventListener('submit',e=>{e.preventDefault();const title=input.value.trim();if(!title){input.focus();return}const id=Number(form.dataset.editId);if(taskChange(id?'edit':'add',id?{id,title}:title))editTaskForm(section);else{section.querySelector('[data-task-status]').textContent=tr('Task could not be saved (maximum 100 tasks).','Não foi possível guardar a tarefa (máximo de 100 tarefas).')}});
+ const filters=node('div');filters.className='lab-controls';filters.setAttribute('role','group');filters.setAttribute('aria-label',tr('Filter tasks','Filtrar tarefas'));
+ for(const [id,en,pt] of [['all','All','Todas'],['pending','Pending','Pendentes'],['done','Done','Concluídas']]){const b=button(tr(en,pt),()=>taskChange('filter',id));b.dataset.taskFilter=id;filters.append(b)}
+ const progress=node('progress');progress.setAttribute('aria-label',tr('Task completion','Tarefas concluídas'));
+ const status=node('p');status.dataset.taskStatus='';status.setAttribute('role','status');
+ const list=node('ul');list.className='task-list';list.dataset.taskList='';
+ section.append(form,filters,progress,status,list);return section;
+}
+function openTaskForm(id=null){
+ openDetail();
+ const host=$('detail-content').querySelector('[data-task-lab]');if(host)editTaskForm(host,id);
+}
 function localExhibit(c){
  const section=node('section');section.className='inline-exhibit';
  const status=node('p');status.setAttribute('role','status');
@@ -122,11 +180,7 @@ function localExhibit(c){
  }else if(c.id==='interfaces'){
   return interfaceExhibit();
  }else if(c.id==='interaction'){
-  section.append(node('h3',tr('State and events','Estado e eventos')),node('p',tr('Simplified local task example.','Exemplo local simplificado de tarefas.')));
-  const progress=node('progress');progress.max=3;progress.setAttribute('aria-label',tr('Task completion','Tarefas concluídas'));
-  function update(){const count=demoState.tasks.filter(Boolean).length;progress.value=count;status.textContent=tr(count+' of 3 complete',count+' de 3 concluídas')}
-  section.append(progress,status);
-  [['Explore the world','Explorar o mundo'],['Review a project','Consultar um projeto'],['Inspect the source','Consultar o código']].forEach((labels,i)=>{const label=node('label'),input=node('input');input.type='checkbox';input.checked=demoState.tasks[i];input.addEventListener('change',()=>{demoState.tasks[i]=input.checked;update()});label.append(input,document.createTextNode(tr(...labels)));section.append(label)});update();
+  return taskExhibit();
  }else if(c.id==='backend'){
   section.append(node('h3',tr('Follow a request','Acompanhar um pedido')),node('p',tr('Illustrative local authorisation flow, not a live endpoint.','Fluxo local ilustrativo de autorização, não um endpoint ativo.')));
   const member=button(tr('Project member','Membro do projeto'),()=>{demoState.role='member';update()});
@@ -161,7 +215,7 @@ function chapterContent(c){
   }
   body.append(article);
  }
- const exhibit=localExhibit(c);if(exhibit){if(c.id==='interfaces')body.insertBefore(exhibit,body.children[1]||null);else body.append(exhibit)}
+ const exhibit=localExhibit(c);if(exhibit){if(['interfaces','interaction'].includes(c.id))body.insertBefore(exhibit,body.children[1]||null);else body.append(exhibit)}
  if(c.id==='next')body.append(node('p',localize(profile.training.expected,lang)),node('p',tr('Curricular placement: 1 March – 20 May 2027.','Estágio curricular: 1 de março a 20 de maio de 2027.')),external('CV','../resume-site-only/'),external(tr('Contact','Contacto'),'../home/#contact'));
  return body;
 }
@@ -175,14 +229,14 @@ function renderDetail(){
  $('detail-title').textContent=c?tr(...c.label):tr('All projects','Todos os projetos');
  $('detail-content').replaceChildren(...(c?[chapterContent(c)]:chapters.filter(c=>c.keys.length).map(chapterContent)));
 }
-function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();syncLab();$('detail-panel').hidden=false;$('detail-title').focus()}
+function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();syncLab();syncTasks();$('detail-panel').hidden=false;$('detail-title').focus()}
 function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
 function renderReading(){
  $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
 }
 function showReading(){
  if(!world||readingOpen)return;
- readingOpen=true;renderReading();syncFishing();syncNote();syncLab();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
+ readingOpen=true;renderReading();syncFishing();syncNote();syncLab();syncTasks();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
  $('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
  const target=selected<0?$('reading-title'):$('reading-'+chapters[selected].id);
  target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
@@ -212,13 +266,14 @@ function render(){
   if(c.id==='music'){links.append(button(tr('Play piano','Tocar piano'),openDetail),button(tr('Discover logic','Descobrir lógica'),()=>select(1)));}
   if(c.id==='logic')links.append(button(tr('Play fishing game','Jogar à pesca'),openDetail));
   if(c.id==='interfaces')links.append(button(tr('Try interface lab','Experimentar laboratório'),openDetail));
+  if(c.id==='interaction')links.append(button(tr('Manage tasks','Gerir tarefas'),openDetail));
  }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
- if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();
+ if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();syncTasks();
 }
 function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
-$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
+$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();syncTasks();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
 $('left').addEventListener('click',()=>world?.orbit(-1));
 $('right').addEventListener('click',()=>world?.orbit(1));
@@ -261,6 +316,7 @@ function createWorld(T){
  const resources=new Set(),hits=[],centers=[],markers=[],pianoKeys=new Map();
  let terminalTexture=null,terminalCanvas=null;
  const labScreens=[];
+ let taskCanvas=null,taskTexture=null;
  const keyHighlight=new T.MeshBasicMaterial({color:0xe2b86c,toneMapped:false});resources.add(keyHighlight);
  const track=x=>{resources.add(x);return x};
  const mat=color=>track(new T.MeshStandardMaterial({color,roughness:.8}));
@@ -325,6 +381,14 @@ function createWorld(T){
   surface.userData.labDevice=device;labScreens.push({c,texture,device});drawLab(c,lab,device,tr);
  }
  function refreshLab(){for(const {c,texture,device} of labScreens){drawLab(c,lab,device,tr);texture.needsUpdate=true}schedule()}
+ function taskDisplay(g,i,x,y,z,w,h){
+  box(g,w+.12,h+.12,.18,x,y,z,dark,i);
+  taskCanvas=document.createElement('canvas');taskCanvas.width=960;taskCanvas.height=580;
+  taskTexture=track(new T.CanvasTexture(taskCanvas));taskTexture.colorSpace=T.SRGBColorSpace;taskTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const surface=mesh(g,new T.PlaneGeometry(w,h),track(new T.MeshBasicMaterial({map:taskTexture,toneMapped:false})),x,y,z+.115,i);surface.userData.taskScreen=true;
+  drawTasks(taskCanvas,taskState,tr);
+ }
+ function refreshTasks(){if(taskCanvas){drawTasks(taskCanvas,taskState,tr);taskTexture.needsUpdate=true;schedule()}}
  function display(g,i,x,y,z,w,h){
   box(g,w+.12,h+.12,.18,x,y,z,dark,i);box(g,w,h,.035,x,y,z+.11,screen,i);
   for(let k=0;k<3;k++)box(g,w*.7,.065,.025,x,y+h*.24-k*h*.22,z+.135,mint,i);
@@ -341,7 +405,7 @@ function createWorld(T){
   if(i===0){piano(g,i)}
   else if(i===1){box(g,2.7,.18,1.35,0,.9,0,wood,i);for(const a of [-1,1])box(g,.15,.78,.15,a,.45,-.4,dark,i);box(g,1.7,1.28,.65,0,1.68,-.24,ivory,i);terminal(g,i,0,1.68,.12,1.4,.93);box(g,1.52,.14,.55,0,1.08,.66,dark,i);for(let k=0;k<8;k++)box(g,.13,.06,.16,(k-3.5)*.17,1.19,.66,ivory,i)}
   else if(i===2){labDisplay(g,i,-.45,1.6,-.25,2.4,1.45,'desktop');box(g,.18,1,.2,-.45,.7,-.25,dark,i);labDisplay(g,i,1.05,.9,.35,.78,1.1,'tablet');labDisplay(g,i,1.55,.56,.85,.4,.7,'mobile')}
-  else if(i===3){display(g,i,0,1.6,0,2.75,1.65);box(g,.58,.8,.55,0,.5,0,dark,i);for(let j=0;j<3;j++){box(g,.48,.35,.4,(j-1)*.8,.3,1.05,ivory,i);box(g,.25,.05,.03,(j-1)*.8,.35,1.27,mint,i)}}
+  else if(i===3){taskDisplay(g,i,0,1.6,0,2.75,1.65);box(g,.58,.8,.55,0,.5,0,dark,i);for(let j=0;j<3;j++){box(g,.48,.35,.4,(j-1)*.8,.3,1.05,ivory,i);box(g,.25,.05,.03,(j-1)*.8,.35,1.27,mint,i)}}
   else if(i===4){const pts=[[-1.25,.75,0],[0,1.8,0],[1.25,.75,0],[0,.55,1]];for(const [a,b] of [[0,1],[1,2],[1,3]])line(g,pts[a],pts[b],.055,gold,i);for(let j=0;j<3;j++)box(g,.65,.65,.65,...pts[j],dark,i);for(let j=0;j<3;j++)cylinder(g,.4,.15,0,.35+j*.17,1,mint,i)}
   else if(i===5){piano(g,i);for(const a of [-1.65,1.65]){box(g,.55,2,.6,a,1.1,-.65,wood,i);for(let k=0;k<4;k++)for(let b=0;b<3;b++)box(g,.12,.28,.4,a+(b-1)*.15,.4+k*.42,-.62,b===1?gold:ivory,i)}}
   else{for(const a of [-1,1])box(g,.25,2.5,.4,a,1.3,0,dark,i);box(g,2.25,.28,.4,0,2.55,0,gold,i);box(g,1.7,.12,2,0,.28,.9,ivory,i);for(let k=0;k<3;k++)box(g,1.4-k*.3,.12,.33,0,.36+k*.12,1.5-k*.35,gold,i)}
@@ -392,6 +456,10 @@ function createWorld(T){
    if(action){labChange(action[0],action[0]==='section'?(lab.section==='projects'?'about':'projects'):undefined)}else{syncLab();openDetail()}
    return;
   }
+  if(data.taskScreen&&hit.uv){
+   const action=taskScreenAction(hit.uv.x,1-hit.uv.y,taskState);
+   if(!action)openDetail();else if(action[0]==='addPanel')openTaskForm();else if(action[0]==='editPanel')openTaskForm(action[1]);else taskChange(action[0],action[1]);return;
+  }
   if(data.terminal&&hit.uv){
    const x=hit.uv.x*640,y=(1-hit.uv.y)*420;
    if(x>=375&&x<=605&&y>=347&&y<=387){resetFishing();return}
@@ -432,5 +500,5 @@ function createWorld(T){
  canvas.addEventListener('mousedown',suppressMiddle);canvas.addEventListener('auxclick',suppressMiddle);
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
  resize();focus(-1);
- return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('mousedown',suppressMiddle);canvas.removeEventListener('auxclick',suppressMiddle);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
+ return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshTasks,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('mousedown',suppressMiddle);canvas.removeEventListener('auxclick',suppressMiddle);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
