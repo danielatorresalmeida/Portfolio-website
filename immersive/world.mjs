@@ -19,9 +19,12 @@ const instrument=createInstrument();
 function syncNote(){
  for(const status of document.querySelectorAll('[data-piano-status]'))status.textContent=noteError?tr('Audio unavailable in this browser.','Áudio indisponível neste navegador.'):lastNote===null?tr('Select a key to play a note.','Seleciona uma tecla para tocar uma nota.'):tr('Last note: ','Última nota: ')+noteName(lastNote,lang==='pt-PT');
 }
+function pianoFeedback(){
+ if(selected===0)$('world-status').textContent=noteError?tr('Audio unavailable · use the piano panel','Áudio indisponível · utiliza o painel do piano'):tr('Click piano keys to play','Clica nas teclas para tocar')+(lastNote===null?'':' · '+noteName(lastNote,lang==='pt-PT'));
+}
 function playNote(midi){
- lastNote=midi;noteError=false;const token=++noteToken;syncNote();world?.pressNote(midi);
- instrument.play(midi).catch(()=>{if(token===noteToken){noteError=true;syncNote()}});
+ lastNote=midi;noteError=false;const token=++noteToken;syncNote();pianoFeedback();world?.pressNote(midi);
+ instrument.play(midi).catch(()=>{if(token===noteToken){noteError=true;syncNote();pianoFeedback()}});
 }
 function fishingSummary(){return tr('Score: ','Pontuação: ')+fishing.score+' · '+tr('Turns: ','Jogadas: ')+fishing.turns}
 function syncFishing(){
@@ -36,6 +39,7 @@ function syncFishing(){
   status.textContent=fishingSummary()+(result?' · '+(result==='fish'?tr('Fish caught!','Peixe apanhado!'):tr('No fish this time.','Desta vez não havia peixe.')):'')+(fishing.turns===0?' · '+tr('Game over','Fim do jogo'):'');
  }
  world?.refreshGame();
+ if(selected===1)$('world-status').textContent=tr('Click the terminal grid to fish · ','Clica na grelha do terminal para pescar · ')+fishingSummary();
 }
 function cast(index){
  if(!castAt(fishing,index))return;
@@ -165,7 +169,7 @@ function render(){
   if(c.id==='logic')links.append(button(tr('Play fishing game','Jogar à pesca'),openDetail));
  }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
- if(detailOpen)renderDetail();syncFishing();syncNote();
+ if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();
 }
 function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
