@@ -85,3 +85,12 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 .task-row label.task-done span{text-decoration:line-through;color:var(--muted)}
 .task-row button{font-size:.82rem;padding:.4rem .65rem;margin:0}
 .task-lab progress{margin-top:.5rem}
+
+/* API exhibit: accessible sequential request trace. */
+.api-steps{list-style:decimal;padding-left:1.75rem;display:grid;gap:.45rem}
+.api-steps li{padding:.55rem .65rem;border:1px solid var(--line);border-radius:5px}
+.api-steps li[data-stage=active]{background:var(--gold);color:#172c24;border-color:var(--gold);font-weight:650}
+.api-steps li[data-stage=complete]{border-color:#9bb7a4;background:#294438}
+.api-steps li[data-stage=waiting]{border-style:dashed}
+.api-lab [data-api-status]{font-weight:650;min-height:1.5em}
+.api-lab [data-api-result]{border-left:3px solid var(--gold)}
