@@ -38,3 +38,16 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 @media(max-height:620px) and (min-width:901px){.detail-panel{top:4.2rem;bottom:4.7rem}.chapter-panel{max-height:40%;bottom:4.7rem}.world-status{display:none}}
 
 .cv-frame{display:block;width:100%;height:clamp(280px,65vh,850px);border:1px solid var(--line);border-radius:6px;background:#fff;margin-bottom:1rem}
+
+/* Native equivalents for the direct 3D interactions. */
+.piano-keys{position:relative;display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;height:152px;min-width:0;margin:1rem 0;background:#101e18;border:1px solid #8a9d8d;border-radius:6px;padding:4px}
+.piano-keys button{margin:0;padding:0;min-width:0;line-height:1;display:flex;justify-content:center;align-items:flex-end;font-size:.65rem;padding-bottom:9px;font-weight:650;border-radius:0 0 4px 4px}
+.piano-keys .piano-white{grid-column:calc(var(--key-index) + 1);grid-row:1;background:#f1ede4;color:#172c24;border:1px solid #9caa9a}
+.piano-keys .piano-black{position:absolute;top:4px;left:calc((var(--key-index) + 1) * 100% / 13 - 2.8%);width:5.6%;height:61%;min-height:44px;background:#172c24;color:#f1ede4;border:1px solid #526c5d;z-index:1;font-size:.47rem;box-shadow:0 4px 5px #0006}
+.piano-keys button:active{background:#d7b980;color:#172c24}.piano-keys button:focus-visible{z-index:3;outline:3px solid #d7b980;outline-offset:-3px}
+.fishing-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:360px;margin:1rem 0}
+.fishing-grid button{margin:0;min-width:0;min-height:44px;aspect-ratio:1;padding:0;font-size:1.3rem;font-weight:700;background:#1b4b45;border-color:#648779}
+.fishing-grid button[data-result=fish]{background:#b79a61;color:#172c24;border-color:#d7b980}
+.fishing-grid button[data-result=empty]{background:#465e54;color:#f1ede4}
+.fishing-grid button:disabled{cursor:default;opacity:1}
+@media(max-width:450px){.piano-keys{height:128px}.piano-keys button{font-size:.47rem}.piano-keys .piano-black{font-size:0}.piano-keys .piano-black:focus-visible{font-size:.44rem}}
