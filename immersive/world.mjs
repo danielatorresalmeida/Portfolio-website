@@ -11,15 +11,93 @@ const chapters=[
 const $=id=>document.getElementById(id);
 let lang='en';try{if(localStorage.getItem('portfolio-language')==='pt-PT')lang='pt-PT'}catch{}
 const tr=(en,pt)=>lang==='pt-PT'?pt:en;
-let selected=-1,world=null,loading=false,request=0;
+let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null;
+const demoState={score:0,turns:5,tasks:[true,false,false],role:'member'};
 const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el};
 function link(label,url){const a=node('a',label);a.href=url;return a}
+function button(label,fn){const b=node('button',label);b.type='button';b.addEventListener('click',fn);return b}
+function external(label,url){const a=link(label+' ↗',url);a.target='_blank';a.rel='noopener noreferrer';return a}
+function localExhibit(c){
+ const section=node('section');section.className='inline-exhibit';
+ const status=node('p');status.setAttribute('role','status');
+ const data=node('pre');
+ if(c.id==='logic'){
+  section.append(node('h3',tr('Rules and state','Regras e estado')),node('p',tr('Local JavaScript illustration, not the original C game.','Ilustração local em JavaScript, não o jogo original em C.')));
+  const cast=button(tr('Cast the line','Lançar a linha'),()=>{if(demoState.turns>0){demoState.turns--;demoState.score+=10;update()}});
+  const reset=button(tr('Reset','Reiniciar'),()=>{demoState.score=0;demoState.turns=5;update()});
+  function update(){cast.disabled=!demoState.turns;status.textContent=tr('Score: ','Pontuação: ')+demoState.score+' · '+tr('Turns: ','Jogadas: ')+demoState.turns;data.textContent=JSON.stringify({score:demoState.score,turns:demoState.turns,gameOver:!demoState.turns},null,2)}
+  section.append(cast,reset,status,data);update();
+ }else if(c.id==='interaction'){
+  section.append(node('h3',tr('State and events','Estado e eventos')),node('p',tr('Simplified local task example.','Exemplo local simplificado de tarefas.')));
+  const progress=node('progress');progress.max=3;progress.setAttribute('aria-label',tr('Task completion','Tarefas concluídas'));
+  function update(){const count=demoState.tasks.filter(Boolean).length;progress.value=count;status.textContent=tr(count+' of 3 complete',count+' de 3 concluídas')}
+  section.append(progress,status);
+  [['Explore the world','Explorar o mundo'],['Review a project','Consultar um projeto'],['Inspect the source','Consultar o código']].forEach((labels,i)=>{const label=node('label'),input=node('input');input.type='checkbox';input.checked=demoState.tasks[i];input.addEventListener('change',()=>{demoState.tasks[i]=input.checked;update()});label.append(input,document.createTextNode(tr(...labels)));section.append(label)});update();
+ }else if(c.id==='backend'){
+  section.append(node('h3',tr('Follow a request','Acompanhar um pedido')),node('p',tr('Illustrative local authorisation flow, not a live endpoint.','Fluxo local ilustrativo de autorização, não um endpoint ativo.')));
+  const member=button(tr('Project member','Membro do projeto'),()=>{demoState.role='member';update()});
+  const visitor=button(tr('Non-member','Sem acesso'),()=>{demoState.role='visitor';update()});
+  function update(){const allowed=demoState.role==='member';member.setAttribute('aria-pressed',String(allowed));visitor.setAttribute('aria-pressed',String(!allowed));status.textContent=allowed?'200 OK':'403 Forbidden';data.textContent=JSON.stringify({request:'GET /projects/42',authorised:allowed,database:allowed?'read':'not queried',response:allowed?{id:42,name:'Example project'}:{error:'Forbidden'}},null,2)}
+  section.append(member,visitor,status,data);update();
+ }else return null;
+ return section;
+}
+function chapterContent(c){
+ const body=node('div');
+ body.append(node('p',tr(...c.text)));
+ for(const key of c.keys){
+  const p=profile.projects[key];if(!p)continue;
+  const article=node('article');article.className='project-evidence';
+  article.append(node('h3',p.name),node('p',localize(p.status,lang)),node('p',localize(p.short,lang)),node('p',p.stack.join(' · ')));
+  if(p.contribution)article.append(node('p',localize(p.contribution,lang)));
+  if(p.features?.length){const ul=node('ul');for(const f of p.features)ul.append(node('li',localize(f,lang)));article.append(ul)}
+  if(p.image){const img=node('img');img.src='../'+p.image;img.alt=p.alt;img.loading='lazy';article.append(img)}
+  const actions=node('div');actions.className='scene-links';actions.append(external(tr('Source code · new tab','Código-fonte · novo separador'),p.repo));
+  if(p.review)actions.append(external('PR #53',p.review));
+  if(p.demo&&key!=='portfolio')actions.append(external(p.demoLabel?localize(p.demoLabel,lang):tr('Original demo · new tab','Demo original · novo separador'),p.demo));
+  if(key==='opus')actions.append(external(tr('Full case study','Estudo de caso completo'),'../projects/opus/'));
+  article.append(actions);
+  if(key==='tasks'){
+   const launch=button(tr('Try original app here','Experimentar aplicação original aqui'),()=>{
+    if(article.querySelector('iframe'))return;
+    const frame=node('iframe');frame.title=p.name;frame.src=p.demo;frame.loading='lazy';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');article.append(frame);
+    launch.disabled=true;
+   });
+   article.append(launch,node('p',tr('If the embedded app is blocked, use the original demo link above.','Se a aplicação incorporada for bloqueada, utiliza a ligação à demo original acima.')));
+  }
+  body.append(article);
+ }
+ const exhibit=localExhibit(c);if(exhibit)body.append(exhibit);
+ if(c.id==='next')body.append(node('p',localize(profile.training.expected,lang)),node('p',tr('Curricular placement: 1 March – 20 May 2027.','Estágio curricular: 1 de março a 20 de maio de 2027.')),external('CV','../resume-site-only/'),external(tr('Contact','Contacto'),'../home/#contact'));
+ return body;
+}
+function renderDetail(){
+ $('detail-title').textContent=chapters[selected]?tr(...chapters[selected].label):tr('All projects','Todos os projetos');
+ $('detail-content').replaceChildren(...(chapters[selected]?[chapterContent(chapters[selected])]:chapters.filter(c=>c.keys.length).map(chapterContent)));
+}
+function openDetail(){lastDetailFocus=document.activeElement;detailOpen=true;renderDetail();$('detail-panel').hidden=false;$('detail-title').focus()}
+function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
+function renderReading(){
+ $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
+}
+function showReading(){
+ if(!world||readingOpen)return;
+ readingOpen=true;renderReading();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
+ $('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
+ const target=selected<0?$('reading-title'):$('reading-'+chapters[selected].id);
+ target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
+}
+function returnWorld(){
+ if(!readingOpen)return;readingOpen=false;$('reading').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);render();world?.refresh();$('reading-toggle').focus();
+}
 function render(){
  document.documentElement.lang=lang;
  document.title=tr('From Music to Software | Torres Almeida Digital','Da música ao software | Torres Almeida Digital');
  for(const el of document.querySelectorAll('[data-en][data-pt]'))el.textContent=tr(el.dataset.en,el.dataset.pt);
  $('language').textContent=tr('PT','EN');$('language').setAttribute('aria-label',tr('Switch to Portuguese','Mudar para inglês'));
  $('left').setAttribute('aria-label',tr('Rotate left','Rodar para a esquerda'));$('right').setAttribute('aria-label',tr('Rotate right','Rodar para a direita'));
+ $('zoom-in').setAttribute('aria-label',tr('Zoom in','Aproximar'));$('zoom-out').setAttribute('aria-label',tr('Zoom out','Afastar'));
+ if(readingOpen)$('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
  $('landmarks').replaceChildren(...chapters.map((c,i)=>{
   const b=node('button',String(i).padStart(2,'0')+' · '+tr(...c.label));b.type='button';b.setAttribute('aria-pressed',String(i===selected));b.addEventListener('click',()=>select(i));return b;
  }));
@@ -28,27 +106,24 @@ function render(){
  $('scene-title').textContent=c?tr(...c.label):tr('Choose your own route.','Escolhe o teu percurso.');
  $('scene-description').textContent=c?tr(...c.text):tr('Select a landmark or a chapter below. Explore the world from different angles.','Seleciona um espaço ou capítulo. Explora o mundo de diferentes ângulos.');
  if(c){
-  for(const key of c.keys){
-   const p=profile.projects[key];if(!p)continue;
-   links.append(link(p.name+' · '+tr('Source','Código'),p.repo));
-   if(p.demo)links.append(link(p.demoLabel?localize(p.demoLabel,lang):p.name+' · Demo',key==='portfolio'?'../home/':p.demo));
-   if(p.review)links.append(link('PR #53',p.review));
-  }
-  if(c.id==='opus')links.append(link(tr('Case study','Estudo de caso'),'../projects/opus/'));
-  if(['logic','interaction','backend'].includes(c.id))links.append(link(tr('Try the exhibit','Experimentar a demonstração'),'../journey/#'+c.id+'-exhibit'));
-  if(c.id==='next')links.append(link('CV','../resume-site-only/'),link(tr('Contact','Contacto'),'../home/#contact'));
-  if(c.id!=='music')links.append(link(tr('Read chapter','Ler capítulo'),'../journey/#'+c.id));
-  else links.append(link(tr('Discover logic','Descobrir lógica'),'../journey/#logic'));
- }else links.append(link(tr('Reading view','Versão de leitura'),'../journey/'));
+  links.append(button(tr('Explore chapter','Explorar capítulo'),openDetail));
+  if(c.id==='music')links.append(button(tr('Discover logic','Descobrir lógica'),()=>select(1)));
+ }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
+ links.append(button(tr('Reading view','Versão de leitura'),showReading));
+ if(detailOpen)renderDetail();
 }
-function select(i){selected=i;render();world?.focus(i)}
+function select(i){selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&document.activeElement?.closest('#landmarks'))active.focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
-$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render()});
+$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
 $('left').addEventListener('click',()=>world?.orbit(-1));
 $('right').addEventListener('click',()=>world?.orbit(1));
+$('zoom-in').addEventListener('click',()=>world?.zoomBy(1.2));$('zoom-out').addEventListener('click',()=>world?.zoomBy(1/1.2));
+$('close-detail').addEventListener('click',()=>closeDetail());$('return-world').addEventListener('click',returnWorld);
+$('reading-toggle').addEventListener('click',e=>{if(!world)return;e.preventDefault();if(readingOpen)returnWorld();else showReading()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detailOpen&&!readingOpen)closeDetail()});
 function exit(){
- request++;loading=false;world?.dispose();world=null;$('viewport').replaceChildren();
+ request++;loading=false;closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
  $('experience').hidden=true;$('entry').hidden=false;$('enter').disabled=false;$('enter').focus();
 }
 $('exit').addEventListener('click',exit);
@@ -59,9 +134,9 @@ $('enter').addEventListener('click',async()=>{
  try{
   const T=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
   if(token!==request)return;
-  $('entry').hidden=true;$('experience').hidden=false;selected=-1;render();
+  $('entry').hidden=true;$('experience').hidden=false;document.body.classList.add('world-active');window.scrollTo(0,0);selected=-1;render();
   world=createWorld(T);$('overview').focus();
-  $('world-status').textContent=tr('Select a landmark to approach it · illustrative 3D models','Seleciona um espaço para te aproximares · modelos 3D ilustrativos');
+  $('world-status').textContent=tr('Drag to rotate · scroll or pinch to zoom · select a landmark','Arrasta para rodar · roda do rato ou pinça para zoom · seleciona um espaço');
   $('entry-status').textContent='';
  }catch(error){console.warn('3D world unavailable',error);exit();$('entry-status').textContent=tr('3D is unavailable. You can still browse all chapters below.','O 3D não está disponível. Podes consultar todos os capítulos abaixo.')}
  finally{loading=false;$('enter').disabled=false}
@@ -130,26 +205,50 @@ function createWorld(T){
   const tex=track(new T.CanvasTexture(c2));tex.colorSpace=T.SRGBColorSpace;
   const sign=mesh(g,new T.PlaneGeometry(.85,.43),track(new T.MeshBasicMaterial({map:tex,toneMapped:false,side:T.DoubleSide})),0,.36,2.12,i);sign.rotation.x=-.35;
  });
- let angle=.65,target=new T.Vector3(),goal=new T.Vector3(),zoom=1,goalZoom=1,raf=0,disposed=false;
+ let angle=.65,goalAngle=.65,target=new T.Vector3(),goal=new T.Vector3(),zoom=1,goalZoom=1,raf=0,disposed=false,lastTime=0;
+ const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const clampZoom=z=>T.MathUtils.clamp(z,.75,4.5);
+ function zoomBy(factor){goalZoom=clampZoom(goalZoom*factor);schedule()}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- function draw(){
+ function draw(now){
   raf=0;if(disposed)return;
-  if(reduced.matches){target.copy(goal);zoom=goalZoom}else{target.lerp(goal,.14);zoom+=(goalZoom-zoom)*.14}
+  const dt=lastTime?Math.min(50,now-lastTime):16.67;lastTime=now;
+  const blend=reduced.matches?1:1-Math.exp(-dt/145);
+  target.lerp(goal,blend);zoom+=(goalZoom-zoom)*blend;angle+=wrapAngle(goalAngle-angle)*blend;
+  const moving=target.distanceTo(goal)>.008||Math.abs(zoom-goalZoom)>.002||Math.abs(wrapAngle(goalAngle-angle))>.002;
+  if(!moving){target.copy(goal);zoom=goalZoom;angle=goalAngle;lastTime=0}
   camera.zoom=zoom;camera.updateProjectionMatrix();
   camera.position.set(target.x+Math.sin(angle)*24,target.y+23,target.z+Math.cos(angle)*24);camera.lookAt(target);renderer.render(scene,camera);
-  if(target.distanceTo(goal)>.015||Math.abs(zoom-goalZoom)>.005)schedule();
+  if(moving)schedule();
  }
  function schedule(){if(!disposed&&!raf)raf=requestAnimationFrame(draw)}
  function focus(i){
-  if(i<0){goal.set(0,.35,0);goalZoom=1}else{goal.copy(centers[i]);goalZoom=2.4;angle=Math.atan2(-centers[i].x,-centers[i].z)+.35}
+  if(i<0){goal.set(0,.35,0);goalZoom=1;goalAngle=angle+wrapAngle(.65-angle)}else{goal.copy(centers[i]);goalZoom=2.4;goalAngle=angle+wrapAngle(Math.atan2(-centers[i].x,-centers[i].z)+.35-angle)}
   markers.forEach((m,j)=>m.scale.setScalar(j===i?1.65:1));schedule();
  }
- function resize(){const w=mount.clientWidth,h=mount.clientHeight;if(!w||!h)return;const aspect=w/h,half=Math.max(12,12/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;renderer.setSize(w,h,false);schedule()}
+ function resize(){const w=mount.clientWidth,h=mount.clientHeight;if(!w||!h)return;const aspect=w/h,half=Math.max(12.7,12.7/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;renderer.setSize(w,h,false);schedule()}
  const obs=new ResizeObserver(resize);obs.observe(mount);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function pick(e){const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return;pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(hits,false)[0];if(hit)select(hit.object.userData.index)}
  function lost(e){e.preventDefault();exit();$('entry-status').textContent=tr('3D rendering stopped. The reading view remains available.','A renderização 3D foi interrompida. A versão de leitura continua disponível.')}
- renderer.domElement.addEventListener('click',pick);renderer.domElement.addEventListener('webglcontextlost',lost);
+ const canvas=renderer.domElement,points=new Map();let dragged=false;
+ function down(e){if(e.button!==0&&e.pointerType==='mouse')return;if(!points.size)dragged=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});canvas.setPointerCapture(e.pointerId)}
+ function move(e){
+  const old=points.get(e.pointerId);if(!old)return;
+  const dx=e.clientX-old.x,dy=e.clientY-old.y;
+  if(points.size===2){
+   const other=[...points.entries()].find(([id])=>id!==e.pointerId)?.[1];
+   if(other){const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>8)zoomBy(after/before)}
+   dragged=true;
+  }else if(points.size===1){
+   if(Math.hypot(e.clientX-old.startX,e.clientY-old.startY)>5)dragged=true;
+   if(dragged){goalAngle-=dx*.008;schedule()}
+  }
+  points.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
+ }
+ function up(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);if(!points.size&&!dragged&&e.type==='pointerup')pick(e);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}
+ function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
+ canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
  resize();focus(-1);
- return{focus,orbit(step){angle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();renderer.domElement.removeEventListener('click',pick);renderer.domElement.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();renderer.domElement.remove()}}
+ return{focus,zoomBy,refresh:resize,orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
