@@ -1,5 +1,7 @@
 import {profile,localize} from '../resume/data/base.mjs';
 import {whiteNotes,blackSlots,noteName,createInstrument,newFishingGame,castAt,gridSize} from './playables.mjs';
+import {devices,initialLab,changeLab,layoutFor,screenAction,drawLab} from './interface-lab.mjs';
+let lab=initialLab();
 const chapters=[
  {id:'music',label:['Before Code','Antes do código'],text:['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'],keys:[],color:0x9c7d53},
  {id:'logic',label:['Thinking in Logic','Pensar em lógica'],text:['Rules, choices and program state: the foundations of a working application.','Regras, escolhas e estado: os fundamentos de uma aplicação funcional.'],keys:['penguin'],color:0x789486},
@@ -53,6 +55,46 @@ const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textCont
 function link(label,url){const a=node('a',label);a.href=url;return a}
 function button(label,fn){const b=node('button',label);b.type='button';b.addEventListener('click',()=>fn());return b}
 function external(label,url){const a=link(label+' ↗',url);a.target='_blank';a.rel='noopener noreferrer';return a}
+function labChange(action,value){
+ lab=changeLab(lab,action,value);syncLab();
+}
+function syncLab(){
+ for(const host of document.querySelectorAll('[data-interface-lab]')){
+  for(const b of host.querySelectorAll('[data-lab-device]'))b.setAttribute('aria-pressed',String(b.dataset.labDevice===lab.device));
+  host.querySelector('[data-lab-theme]').setAttribute('aria-pressed',String(lab.theme==='light'));
+  host.querySelector('[data-lab-text]').setAttribute('aria-pressed',String(lab.large));
+  for(const b of host.querySelectorAll('[data-lab-section]'))b.setAttribute('aria-pressed',String(b.dataset.labSection===lab.section));
+  const preview=host.querySelector('.lab-preview'),layout=layoutFor(lab.device,lab.large);
+  preview.dataset.theme=lab.theme;preview.dataset.device=lab.device;preview.dataset.large=String(lab.large);
+  preview.style.setProperty('--lab-columns',layout.columns);
+  preview.querySelector('[data-lab-projects]').hidden=lab.section!=='projects';
+  preview.querySelector('[data-lab-about]').hidden=lab.section!=='about';
+  for(const item of preview.querySelectorAll('[data-lab-section]'))item.setAttribute('aria-pressed',String(item.dataset.labSection===lab.section));
+  host.querySelector('[data-lab-status]').textContent=devices[lab.device].width+' px · '+layout.columns+' '+tr(layout.columns===1?'column':'columns',layout.columns===1?'coluna':'colunas')+' · '+Math.round(layout.scale*100)+'%';
+ }
+ world?.refreshLab();
+ if(selected===2)$('world-status').textContent=tr('Select a device · click Theme, Text or View on its screen','Seleciona um dispositivo · clica em Tema, Texto ou Vista no ecrã');
+}
+function interfaceExhibit(){
+ const section=node('section');section.className='inline-exhibit interface-lab';section.dataset.interfaceLab='';
+ section.append(node('h3',tr('Responsive interface lab','Laboratório de interfaces responsivas')),node('p',tr('One illustrative interface, three screen sizes. Changes are shared with the 3D devices. The original portfolio is not modified.','Uma interface ilustrativa, três tamanhos de ecrã. As alterações são partilhadas com os dispositivos 3D. O portfólio original não é alterado.')));
+ const controls=node('div');controls.className='lab-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label',tr('Device and preferences','Dispositivo e preferências'));
+ for(const [id,d] of Object.entries(devices)){const b=button(tr(...d.label),()=>labChange('device',id));b.dataset.labDevice=id;controls.append(b)}
+ const theme=button(tr('Light theme','Tema claro'),()=>labChange('theme'));theme.dataset.labTheme='';
+ const text=button(tr('Larger text','Texto maior'),()=>labChange('text'));text.dataset.labText='';
+ controls.append(theme,text,button(tr('Reset','Repor'),()=>labChange('reset')));
+ const status=node('p');status.dataset.labStatus='';status.setAttribute('role','status');
+ const preview=node('div');preview.className='lab-preview';
+ const nav=node('div');nav.className='lab-nav';nav.setAttribute('role','group');nav.setAttribute('aria-label',tr('Preview navigation','Navegação da demonstração'));
+ for(const [id,labels] of [['projects',['Projects','Projetos']],['about',['About','Sobre']]]){const b=button(tr(...labels),()=>labChange('section',id));b.dataset.labSection=id;nav.append(b)}
+ const projects=node('div');projects.dataset.labProjects='';projects.append(node('h4',tr('Selected projects','Projetos selecionados')));
+ const cards=node('div');cards.className='lab-cards';
+ for(const [name,desc] of [['OPUS',['Music library','Biblioteca musical']],['Task Manager',['Task management','Gestão de tarefas']],['Portfolio',['Responsive website','Website responsivo']]]){const card=node('article');card.append(node('strong',name),node('p',tr(...desc)));cards.append(card)}
+ projects.append(cards);
+ const about=node('div');about.dataset.labAbout='';about.append(node('h4',tr('About the developer','Sobre a programadora')),node('p',tr('From music education to software development.','Do ensino da música ao desenvolvimento de software.')));
+ preview.append(node('strong','TORRES ALMEIDA.'),nav,projects,about);
+ section.append(controls,status,preview);return section;
+}
 function localExhibit(c){
  const section=node('section');section.className='inline-exhibit';
  const status=node('p');status.setAttribute('role','status');
@@ -77,6 +119,8 @@ function localExhibit(c){
   status.dataset.fishingStatus='';status.textContent=fishingSummary();
   const reset=button(tr('Reset game','Reiniciar jogo'),resetFishing);reset.dataset.fishingReset='';
   section.append(grid,status,reset);
+ }else if(c.id==='interfaces'){
+  return interfaceExhibit();
  }else if(c.id==='interaction'){
   section.append(node('h3',tr('State and events','Estado e eventos')),node('p',tr('Simplified local task example.','Exemplo local simplificado de tarefas.')));
   const progress=node('progress');progress.max=3;progress.setAttribute('aria-label',tr('Task completion','Tarefas concluídas'));
@@ -117,7 +161,7 @@ function chapterContent(c){
   }
   body.append(article);
  }
- const exhibit=localExhibit(c);if(exhibit)body.append(exhibit);
+ const exhibit=localExhibit(c);if(exhibit){if(c.id==='interfaces')body.insertBefore(exhibit,body.children[1]||null);else body.append(exhibit)}
  if(c.id==='next')body.append(node('p',localize(profile.training.expected,lang)),node('p',tr('Curricular placement: 1 March – 20 May 2027.','Estágio curricular: 1 de março a 20 de maio de 2027.')),external('CV','../resume-site-only/'),external(tr('Contact','Contacto'),'../home/#contact'));
  return body;
 }
@@ -131,14 +175,14 @@ function renderDetail(){
  $('detail-title').textContent=c?tr(...c.label):tr('All projects','Todos os projetos');
  $('detail-content').replaceChildren(...(c?[chapterContent(c)]:chapters.filter(c=>c.keys.length).map(chapterContent)));
 }
-function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();$('detail-panel').hidden=false;$('detail-title').focus()}
+function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();syncLab();$('detail-panel').hidden=false;$('detail-title').focus()}
 function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
 function renderReading(){
  $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
 }
 function showReading(){
  if(!world||readingOpen)return;
- readingOpen=true;renderReading();syncFishing();syncNote();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
+ readingOpen=true;renderReading();syncFishing();syncNote();syncLab();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
  $('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
  const target=selected<0?$('reading-title'):$('reading-'+chapters[selected].id);
  target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
@@ -167,13 +211,14 @@ function render(){
   links.append(button(tr('Explore chapter','Explorar capítulo'),openDetail));
   if(c.id==='music'){links.append(button(tr('Play piano','Tocar piano'),openDetail),button(tr('Discover logic','Descobrir lógica'),()=>select(1)));}
   if(c.id==='logic')links.append(button(tr('Play fishing game','Jogar à pesca'),openDetail));
+  if(c.id==='interfaces')links.append(button(tr('Try interface lab','Experimentar laboratório'),openDetail));
  }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
- if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();
+ if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();
 }
 function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
-$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
+$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
 $('left').addEventListener('click',()=>world?.orbit(-1));
 $('right').addEventListener('click',()=>world?.orbit(1));
@@ -215,6 +260,7 @@ function createWorld(T){
  const camera=new T.OrthographicCamera(-12,12,9,-9,.1,120);
  const resources=new Set(),hits=[],centers=[],markers=[],pianoKeys=new Map();
  let terminalTexture=null,terminalCanvas=null;
+ const labScreens=[];
  const keyHighlight=new T.MeshBasicMaterial({color:0xe2b86c,toneMapped:false});resources.add(keyHighlight);
  const track=x=>{resources.add(x);return x};
  const mat=color=>track(new T.MeshStandardMaterial({color,roughness:.8}));
@@ -271,6 +317,14 @@ function createWorld(T){
   const surface=mesh(g,new T.PlaneGeometry(w,h),track(new T.MeshBasicMaterial({map:terminalTexture,toneMapped:false})),x,y,z+.115,i);
   surface.userData.terminal=true;paintTerminal();
  }
+ function labDisplay(g,i,x,y,z,w,h,device){
+  box(g,w+.12,h+.12,.18,x,y,z,dark,i);
+  const c=document.createElement('canvas'),d=devices[device];c.width=d.textureWidth;c.height=d.textureHeight;
+  const texture=track(new T.CanvasTexture(c));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const surface=mesh(g,new T.PlaneGeometry(w,h),track(new T.MeshBasicMaterial({map:texture,toneMapped:false})),x,y,z+.115,i);
+  surface.userData.labDevice=device;labScreens.push({c,texture,device});drawLab(c,lab,device,tr);
+ }
+ function refreshLab(){for(const {c,texture,device} of labScreens){drawLab(c,lab,device,tr);texture.needsUpdate=true}schedule()}
  function display(g,i,x,y,z,w,h){
   box(g,w+.12,h+.12,.18,x,y,z,dark,i);box(g,w,h,.035,x,y,z+.11,screen,i);
   for(let k=0;k<3;k++)box(g,w*.7,.065,.025,x,y+h*.24-k*h*.22,z+.135,mint,i);
@@ -286,7 +340,7 @@ function createWorld(T){
   const marker=cylinder(g,.19,.22,0,2.95,0,gold,i);markers.push(marker);
   if(i===0){piano(g,i)}
   else if(i===1){box(g,2.7,.18,1.35,0,.9,0,wood,i);for(const a of [-1,1])box(g,.15,.78,.15,a,.45,-.4,dark,i);box(g,1.7,1.28,.65,0,1.68,-.24,ivory,i);terminal(g,i,0,1.68,.12,1.4,.93);box(g,1.52,.14,.55,0,1.08,.66,dark,i);for(let k=0;k<8;k++)box(g,.13,.06,.16,(k-3.5)*.17,1.19,.66,ivory,i)}
-  else if(i===2){display(g,i,-.45,1.6,-.25,2.4,1.45);box(g,.18,1,.2,-.45,.7,-.25,dark,i);display(g,i,1.05,.9,.35,.78,1.1);display(g,i,1.55,.56,.85,.4,.7)}
+  else if(i===2){labDisplay(g,i,-.45,1.6,-.25,2.4,1.45,'desktop');box(g,.18,1,.2,-.45,.7,-.25,dark,i);labDisplay(g,i,1.05,.9,.35,.78,1.1,'tablet');labDisplay(g,i,1.55,.56,.85,.4,.7,'mobile')}
   else if(i===3){display(g,i,0,1.6,0,2.75,1.65);box(g,.58,.8,.55,0,.5,0,dark,i);for(let j=0;j<3;j++){box(g,.48,.35,.4,(j-1)*.8,.3,1.05,ivory,i);box(g,.25,.05,.03,(j-1)*.8,.35,1.27,mint,i)}}
   else if(i===4){const pts=[[-1.25,.75,0],[0,1.8,0],[1.25,.75,0],[0,.55,1]];for(const [a,b] of [[0,1],[1,2],[1,3]])line(g,pts[a],pts[b],.055,gold,i);for(let j=0;j<3;j++)box(g,.65,.65,.65,...pts[j],dark,i);for(let j=0;j<3;j++)cylinder(g,.4,.15,0,.35+j*.17,1,mint,i)}
   else if(i===5){piano(g,i);for(const a of [-1.65,1.65]){box(g,.55,2,.6,a,1.1,-.65,wood,i);for(let k=0;k<4;k++)for(let b=0;b<3;b++)box(g,.12,.28,.4,a+(b-1)*.15,.4+k*.42,-.62,b===1?gold:ivory,i)}}
@@ -332,6 +386,12 @@ function createWorld(T){
   const data=hit.object.userData;
   if(data.index!==selected){select(data.index);return}
   if(data.note!==undefined){playNote(data.note);return}
+  if(data.labDevice&&hit.uv){
+   const action=screenAction(hit.uv.x,1-hit.uv.y);
+   lab=changeLab(lab,'device',data.labDevice);
+   if(action){labChange(action[0],action[0]==='section'?(lab.section==='projects'?'about':'projects'):undefined)}else{syncLab();openDetail()}
+   return;
+  }
   if(data.terminal&&hit.uv){
    const x=hit.uv.x*640,y=(1-hit.uv.y)*420;
    if(x>=375&&x<=605&&y>=347&&y<=387){resetFishing();return}
@@ -362,5 +422,5 @@ function createWorld(T){
  function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
  resize();focus(-1);
- return{focus,zoomBy,refresh:resize,pressNote,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
+ return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
