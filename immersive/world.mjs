@@ -2,6 +2,7 @@ import {profile,localize} from '../resume/data/base.mjs';
 import {whiteNotes,blackSlots,noteName,createInstrument,newFishingGame,castAt,gridSize} from './playables.mjs';
 import {devices,initialLab,changeLab,layoutFor,screenAction,drawLab} from './interface-lab.mjs';
 import {initialTasks,loadTasks,saveTasks,visibleTasks,taskCounts,changeTasks,drawTasks,taskScreenAction} from './task-lab.mjs';
+import {roles,locations,requestPlan,frameAt} from './api-lab.mjs';
 let lab=initialLab();
 const chapters=[
  {id:'music',label:['Before Code','Antes do código'],text:['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'],keys:[],color:0x9c7d53},
@@ -16,7 +17,55 @@ const $=id=>document.getElementById(id);
 let lang='en';try{if(localStorage.getItem('portfolio-language')==='pt-PT')lang='pt-PT'}catch{}
 const tr=(en,pt)=>lang==='pt-PT'?pt:en;
 let selected=-1,world=null,loading=false,request=0,detailOpen=false,readingOpen=false,lastDetailFocus=null,detailKind='chapter';
-const demoState={role:'member'};
+let apiRole='member',apiPlan=requestPlan(apiRole),apiIndex=-1,apiProgress=0,apiRunning=false,apiRAF=0;
+const apiReduced=matchMedia('(prefers-reduced-motion: reduce)');
+const apiRoleNames={member:['Project member','Membro do projeto'],visitor:['Non-member','Sem permissão'],anonymous:['Not signed in','Sem autenticação']};
+function stopAPI(){cancelAnimationFrame(apiRAF);apiRAF=0;apiRunning=false}
+function setAPIRole(role){if(!roles.includes(role))return;stopAPI();apiRole=role;apiPlan=requestPlan(role);apiIndex=-1;apiProgress=0;syncAPI()}
+function apiStep(){stopAPI();apiIndex=apiIndex>=apiPlan.steps.length-1?0:apiIndex+1;apiProgress=0;syncAPI()}
+function runAPI(){
+ stopAPI();apiIndex=0;apiProgress=0;
+ if(apiReduced.matches){apiIndex=apiPlan.steps.length-1;syncAPI();return}
+ apiRunning=true;syncAPI();let start=null;
+ function tick(now){
+  if(!apiRunning)return;start??=now;
+  const frame=frameAt(apiPlan,now-start),changed=frame.index!==apiIndex;
+  apiIndex=frame.index;apiProgress=frame.progress;
+  if(frame.finished){stopAPI();syncAPI();return}
+  if(changed)syncAPI();else if(selected===4&&!readingOpen)world?.refreshAPI();
+  apiRAF=requestAnimationFrame(tick);
+ }
+ apiRAF=requestAnimationFrame(tick);
+}
+function syncAPI(){
+ const finished=apiIndex===apiPlan.steps.length-1;
+ for(const host of document.querySelectorAll('[data-api-lab]')){
+  for(const b of host.querySelectorAll('[data-api-role]'))b.setAttribute('aria-pressed',String(b.dataset.apiRole===apiRole));
+  host.querySelector('[data-api-run]').disabled=apiRunning;
+  host.querySelector('[data-api-step]').disabled=apiRunning;
+  const list=host.querySelector('[data-api-steps]');list.replaceChildren();
+  apiPlan.steps.forEach((s,i)=>{const li=node('li',tr(...s.label));li.dataset.stage=i<apiIndex?'complete':i===apiIndex?'active':'waiting';if(i===apiIndex)li.setAttribute('aria-current','step');list.append(li)});
+  host.querySelector('[data-api-status]').textContent=apiIndex<0?tr('Ready to send a request.','Pronto para enviar um pedido.'):tr(...apiPlan.steps[apiIndex].label);
+  const output=host.querySelector('[data-api-result]');output.hidden=!finished;
+  if(finished)output.textContent=apiPlan.status+' '+({200:'OK',401:'Unauthorized',403:'Forbidden'}[apiPlan.status])+'\n'+JSON.stringify(apiPlan.body,null,2);
+ }
+ if(selected===4)$('world-status').textContent=apiIndex<0?tr('Click the client to send a request · choose a scenario in the panel','Clica no cliente para enviar um pedido · escolhe um cenário no painel'):tr(...apiPlan.steps[apiIndex].label);
+ world?.refreshAPI();
+}
+function apiExhibit(){
+ const section=node('section');section.className='inline-exhibit api-lab';section.dataset.apiLab='';
+ section.append(node('h3',tr('Follow an API request','Acompanhar um pedido à API')),node('p',tr('Choose a scenario and follow the request through the 3D architecture. This is a local educational simulation, not a live DevFlow Hub endpoint or its exact permission policy.','Escolhe um cenário e acompanha o pedido pela arquitetura 3D. Esta é uma simulação educativa local, não um endpoint ativo do DevFlow Hub nem a sua política exata de permissões.')));
+ const controls=node('div');controls.className='lab-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label',tr('Request scenario','Cenário do pedido'));
+ for(const role of roles){const b=button(tr(...apiRoleNames[role]),()=>setAPIRole(role));b.dataset.apiRole=role;controls.append(b)}
+ const actions=node('div');actions.className='lab-controls';
+ const run=button(tr('Send request','Enviar pedido'),runAPI);run.dataset.apiRun='';
+ const step=button(tr('Step by step','Passo a passo'),apiStep);step.dataset.apiStep='';
+ actions.append(run,step,button(tr('Reset','Repor'),()=>setAPIRole(apiRole)));
+ const status=node('p');status.dataset.apiStatus='';status.setAttribute('role','status');
+ const list=node('ol');list.className='api-steps';list.dataset.apiSteps='';
+ const output=node('pre');output.dataset.apiResult='';output.hidden=true;
+ section.append(controls,actions,status,list,output);return section;
+}
 let taskState;try{taskState=loadTasks(localStorage,lang==='pt-PT')}catch{taskState=initialTasks(lang==='pt-PT')}
 let taskStorageOK=true;
 let fishing=newFishingGame(),lastNote=null,noteError=false,noteToken=0;
@@ -182,11 +231,7 @@ function localExhibit(c){
  }else if(c.id==='interaction'){
   return taskExhibit();
  }else if(c.id==='backend'){
-  section.append(node('h3',tr('Follow a request','Acompanhar um pedido')),node('p',tr('Illustrative local authorisation flow, not a live endpoint.','Fluxo local ilustrativo de autorização, não um endpoint ativo.')));
-  const member=button(tr('Project member','Membro do projeto'),()=>{demoState.role='member';update()});
-  const visitor=button(tr('Non-member','Sem acesso'),()=>{demoState.role='visitor';update()});
-  function update(){const allowed=demoState.role==='member';member.setAttribute('aria-pressed',String(allowed));visitor.setAttribute('aria-pressed',String(!allowed));status.textContent=allowed?'200 OK':'403 Forbidden';data.textContent=JSON.stringify({request:'GET /projects/42',authorised:allowed,database:allowed?'read':'not queried',response:allowed?{id:42,name:'Example project'}:{error:'Forbidden'}},null,2)}
-  section.append(member,visitor,status,data);update();
+  return apiExhibit();
  }else return null;
  return section;
 }
@@ -215,7 +260,7 @@ function chapterContent(c){
   }
   body.append(article);
  }
- const exhibit=localExhibit(c);if(exhibit){if(['interfaces','interaction'].includes(c.id))body.insertBefore(exhibit,body.children[1]||null);else body.append(exhibit)}
+ const exhibit=localExhibit(c);if(exhibit){if(['interfaces','interaction','backend'].includes(c.id))body.insertBefore(exhibit,body.children[1]||null);else body.append(exhibit)}
  if(c.id==='next')body.append(node('p',localize(profile.training.expected,lang)),node('p',tr('Curricular placement: 1 March – 20 May 2027.','Estágio curricular: 1 de março a 20 de maio de 2027.')),external('CV','../resume-site-only/'),external(tr('Contact','Contacto'),'../home/#contact'));
  return body;
 }
@@ -229,14 +274,14 @@ function renderDetail(){
  $('detail-title').textContent=c?tr(...c.label):tr('All projects','Todos os projetos');
  $('detail-content').replaceChildren(...(c?[chapterContent(c)]:chapters.filter(c=>c.keys.length).map(chapterContent)));
 }
-function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();syncLab();syncTasks();$('detail-panel').hidden=false;$('detail-title').focus()}
+function openDetail(kind='chapter'){lastDetailFocus=document.activeElement;detailKind=typeof kind==='string'?kind:'chapter';detailOpen=true;renderDetail();syncFishing();syncNote();syncLab();syncTasks();syncAPI();$('detail-panel').hidden=false;$('detail-title').focus()}
 function closeDetail(restore=true){detailOpen=false;$('detail-panel').hidden=true;if(restore&&lastDetailFocus?.isConnected)lastDetailFocus.focus();else if(restore)$('overview').focus()}
 function renderReading(){
  $('reading-chapters').replaceChildren(...chapters.map(c=>{const section=node('section');section.id='reading-'+c.id;section.className='reading-chapter';section.append(node('h2',tr(...c.label)),chapterContent(c));return section}));
 }
 function showReading(){
  if(!world||readingOpen)return;
- readingOpen=true;renderReading();syncFishing();syncNote();syncLab();syncTasks();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
+ readingOpen=true;renderReading();syncFishing();syncNote();syncLab();syncTasks();syncAPI();instrument.stop();$('experience').hidden=true;$('reading').hidden=false;document.body.classList.remove('world-active');
  $('reading-toggle').textContent=tr('Return to 3D','Voltar ao 3D');
  const target=selected<0?$('reading-title'):$('reading-'+chapters[selected].id);
  target.tabIndex=-1;requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'start'})});
@@ -267,13 +312,14 @@ function render(){
   if(c.id==='logic')links.append(button(tr('Play fishing game','Jogar à pesca'),openDetail));
   if(c.id==='interfaces')links.append(button(tr('Try interface lab','Experimentar laboratório'),openDetail));
   if(c.id==='interaction')links.append(button(tr('Manage tasks','Gerir tarefas'),openDetail));
+  if(c.id==='backend')links.append(button(tr('Send API request','Enviar pedido à API'),()=>{openDetail();runAPI()}));
  }else links.append(button(tr('Explore all projects','Explorar todos os projetos'),openDetail));
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
- if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();syncTasks();
+ if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();syncTasks();syncAPI();
 }
 function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
-$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();syncTasks();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
+$('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();syncTasks();syncAPI();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
 $('left').addEventListener('click',()=>world?.orbit(-1));
 $('right').addEventListener('click',()=>world?.orbit(1));
@@ -286,7 +332,7 @@ document.querySelector('.hud a[href="../resume-site-only/"]').addEventListener('
 document.querySelector('.hud .brand').addEventListener('click',e=>{if(!world||readingOpen)return;e.preventDefault();select(-1)});
 
 function exit(){
- request++;loading=false;noteToken++;instrument.dispose();closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
+ request++;loading=false;stopAPI();noteToken++;instrument.dispose();closeDetail(false);readingOpen=false;$('reading').hidden=true;document.body.classList.remove('world-active');world?.dispose();world=null;$('viewport').replaceChildren();
  $('experience').hidden=true;$('entry').hidden=false;$('enter').disabled=false;$('enter').focus();
 }
 $('exit').addEventListener('click',exit);
@@ -317,6 +363,7 @@ function createWorld(T){
  let terminalTexture=null,terminalCanvas=null;
  const labScreens=[];
  let taskCanvas=null,taskTexture=null;
+ let apiPacket=null;const apiNodes=new Map(),apiLabels=[];
  const keyHighlight=new T.MeshBasicMaterial({color:0xe2b86c,toneMapped:false});resources.add(keyHighlight);
  const track=x=>{resources.add(x);return x};
  const mat=color=>track(new T.MeshStandardMaterial({color,roughness:.8}));
@@ -393,6 +440,36 @@ function createWorld(T){
   box(g,w+.12,h+.12,.18,x,y,z,dark,i);box(g,w,h,.035,x,y,z+.11,screen,i);
   for(let k=0;k<3;k++)box(g,w*.7,.065,.025,x,y+h*.24-k*h*.22,z+.135,mint,i);
  }
+ function architecture(g,i){
+  const activeMaterial=track(new T.MeshBasicMaterial({color:0xe5c77e,toneMapped:false}));
+  const deniedMaterial=track(new T.MeshBasicMaterial({color:0xd98676,toneMapped:false}));
+  const packetMaterial=track(new T.MeshBasicMaterial({color:0xe5c77e,toneMapped:false}));
+  const labelNames={client:['CLIENT','CLIENTE'],api:['API','API'],service:['SERVICE','SERVIÇO'],database:['DATABASE','BASE DE DADOS']};
+  for(const [a,b] of [['client','api'],['api','service'],['service','database']])line(g,locations[a],locations[b],.055,gold,i);
+  for(const [id,p] of Object.entries(locations)){
+   const original=id==='database'?mint:dark;
+   const obj=id==='database'?cylinder(g,.43,.65,...p,original,i):box(g,.8,.8,.8,...p,original,i);
+   obj.userData.apiNode=id;apiNodes.set(id,{obj,original,activeMaterial,deniedMaterial});
+   const c=document.createElement('canvas');c.width=512;c.height=128;
+   const texture=track(new T.CanvasTexture(c));texture.colorSpace=T.SRGBColorSpace;
+   const material=track(new T.SpriteMaterial({map:texture,depthTest:false,transparent:true}));
+   const sprite=new T.Sprite(material);sprite.position.set(p[0],p[1]+.65,p[2]);sprite.scale.set(1.45,.36,1);g.add(sprite);sprite.renderOrder=10;
+   apiLabels.push({c,texture,names:labelNames[id]});
+  }
+  apiPacket=ball(g,.13,0,0,0,packetMaterial);apiPacket.visible=false;
+ }
+ function refreshAPI(){
+  for(const {c,texture,names} of apiLabels){const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle='#20382d';ctx.fillRect(0,12,512,104);ctx.fillStyle='#f1ede4';ctx.font='bold 54px system-ui';ctx.textAlign='center';ctx.fillText(tr(...names),256,82,480);texture.needsUpdate=true}
+  updateAPIVisual();schedule();
+ }
+ function updateAPIVisual(){
+  if(!apiPacket)return;
+  const current=apiPlan.steps[apiIndex],next=apiPlan.steps[Math.min(apiIndex+1,apiPlan.steps.length-1)];
+  const rejected=apiPlan.status!==200&&apiIndex>=apiPlan.steps.length-2;
+  for(const [id,n] of apiNodes)n.obj.material=current?.node===id?(rejected?n.deniedMaterial:n.activeMaterial):n.original;
+  apiPacket.visible=!!current&&apiRunning;
+  if(current&&next){const a=locations[current.node],b=locations[next.node];const t=apiProgress*apiProgress*(3-2*apiProgress);apiPacket.position.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+.42,a[2]+(b[2]-a[2])*t);apiPacket.material.color.setHex(rejected?0xd98676:0xe5c77e)}
+ }
  chapters.forEach((c,i)=>{
   const angle=(i/chapters.length)*Math.PI*2-Math.PI/2;
   const x=Math.cos(angle)*7.15,z=Math.sin(angle)*7.15;
@@ -406,7 +483,7 @@ function createWorld(T){
   else if(i===1){box(g,2.7,.18,1.35,0,.9,0,wood,i);for(const a of [-1,1])box(g,.15,.78,.15,a,.45,-.4,dark,i);box(g,1.7,1.28,.65,0,1.68,-.24,ivory,i);terminal(g,i,0,1.68,.12,1.4,.93);box(g,1.52,.14,.55,0,1.08,.66,dark,i);for(let k=0;k<8;k++)box(g,.13,.06,.16,(k-3.5)*.17,1.19,.66,ivory,i)}
   else if(i===2){labDisplay(g,i,-.45,1.6,-.25,2.4,1.45,'desktop');box(g,.18,1,.2,-.45,.7,-.25,dark,i);labDisplay(g,i,1.05,.9,.35,.78,1.1,'tablet');labDisplay(g,i,1.55,.56,.85,.4,.7,'mobile')}
   else if(i===3){taskDisplay(g,i,0,1.6,0,2.75,1.65);box(g,.58,.8,.55,0,.5,0,dark,i);for(let j=0;j<3;j++){box(g,.48,.35,.4,(j-1)*.8,.3,1.05,ivory,i);box(g,.25,.05,.03,(j-1)*.8,.35,1.27,mint,i)}}
-  else if(i===4){const pts=[[-1.25,.75,0],[0,1.8,0],[1.25,.75,0],[0,.55,1]];for(const [a,b] of [[0,1],[1,2],[1,3]])line(g,pts[a],pts[b],.055,gold,i);for(let j=0;j<3;j++)box(g,.65,.65,.65,...pts[j],dark,i);for(let j=0;j<3;j++)cylinder(g,.4,.15,0,.35+j*.17,1,mint,i)}
+  else if(i===4){architecture(g,i)}
   else if(i===5){piano(g,i);for(const a of [-1.65,1.65]){box(g,.55,2,.6,a,1.1,-.65,wood,i);for(let k=0;k<4;k++)for(let b=0;b<3;b++)box(g,.12,.28,.4,a+(b-1)*.15,.4+k*.42,-.62,b===1?gold:ivory,i)}}
   else{for(const a of [-1,1])box(g,.25,2.5,.4,a,1.3,0,dark,i);box(g,2.25,.28,.4,0,2.55,0,gold,i);box(g,1.7,.12,2,0,.28,.9,ivory,i);for(let k=0;k<3;k++)box(g,1.4-k*.3,.12,.33,0,.36+k*.12,1.5-k*.35,gold,i)}
   // Numbered signs are illustrative labels, not project screenshots.
@@ -427,7 +504,7 @@ function createWorld(T){
   const moving=target.distanceTo(goal)>.008||Math.abs(zoom-goalZoom)>.002||Math.abs(wrapAngle(goalAngle-angle))>.002;
   if(!moving){target.copy(goal);zoom=goalZoom;angle=goalAngle;lastTime=0}
   camera.zoom=zoom;camera.updateProjectionMatrix();
-  camera.position.set(target.x+Math.sin(angle)*24,target.y+23,target.z+Math.cos(angle)*24);camera.lookAt(target);renderer.render(scene,camera);
+  camera.position.set(target.x+Math.sin(angle)*24,target.y+23,target.z+Math.cos(angle)*24);camera.lookAt(target);updateAPIVisual();renderer.render(scene,camera);
   let keysMoving=false;for(const key of pianoKeys.values()){if(key.until){if(now>=key.until){key.obj.material=key.material;key.obj.position.y=key.y;key.until=0;schedule()}else keysMoving=true}}
   if(moving||keysMoving)schedule();
  }
@@ -450,6 +527,7 @@ function createWorld(T){
   const data=hit.object.userData;
   if(data.index!==selected){select(data.index);return}
   if(data.note!==undefined){playNote(data.note);return}
+  if(data.apiNode){if(data.apiNode==='client'){openDetail();runAPI()}else openDetail();return}
   if(data.labDevice&&hit.uv){
    const action=screenAction(hit.uv.x,1-hit.uv.y);
    lab=changeLab(lab,'device',data.labDevice);
@@ -499,6 +577,6 @@ function createWorld(T){
  function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
  canvas.addEventListener('mousedown',suppressMiddle);canvas.addEventListener('auxclick',suppressMiddle);
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
- resize();focus(-1);
- return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshTasks,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('mousedown',suppressMiddle);canvas.removeEventListener('auxclick',suppressMiddle);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
+ resize();focus(-1);refreshAPI();
+ return{focus,zoomBy,refresh:resize,pressNote,refreshLab,refreshTasks,refreshAPI,refreshGame(){paintTerminal();schedule()},orbit(step){goalAngle+=step*Math.PI/6;schedule()},dispose(){disposed=true;cancelAnimationFrame(raf);obs.disconnect();canvas.removeEventListener('mousedown',suppressMiddle);canvas.removeEventListener('auxclick',suppressMiddle);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);for(const r of resources)r.dispose();renderer.dispose();canvas.remove()}}
 }
