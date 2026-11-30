@@ -10,7 +10,7 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<header class="hud"><a class="brand" href="../home/">TORRES ALMEIDA<span>.</span></a><nav aria-label="Portfolio"><a href="../home/#projects" data-en="Projects" data-pt="Projetos">Projects</a><a href="../resume-site-only/">CV</a><a href="../journey/" data-en="Reading view" data-pt="Versão de leitura">Reading view</a></nav><button id="language" type="button" hidden>PT</button></header>
+<header class="hud"><a class="brand" href="../home/">TORRES ALMEIDA<span>.</span></a><nav aria-label="Portfolio"><a href="../home/#projects" data-en="Projects" data-pt="Projetos">Projects</a><a href="../resume-site-only/">CV</a><a id="reading-toggle" href="../journey/" data-en="Reading view" data-pt="Versão de leitura">Reading view</a></nav><button id="language" type="button" hidden>PT</button></header>
 <main id="content">
 <section id="entry" class="entry">
 <div class="entry-copy">
@@ -35,11 +35,13 @@
 </section>
 <section id="experience" class="experience" hidden aria-label="Interactive world">
 <div id="viewport" class="viewport"></div>
-<div class="world-top"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
+<div class="world-top"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
 <div id="world-status" role="status" class="world-status"></div>
 <aside id="chapter-panel" class="chapter-panel" aria-labelledby="scene-title"><p class="eyebrow" id="scene-number"></p><h2 id="scene-title"></h2><p id="scene-description"></p><div id="scene-links" class="scene-links"></div></aside>
+<aside id="detail-panel" class="detail-panel" hidden aria-labelledby="detail-title"><div class="detail-head"><h2 id="detail-title" tabindex="-1"></h2><button id="close-detail" type="button" data-en="Close" data-pt="Fechar">Close</button></div><div id="detail-content"></div></aside>
 <nav id="landmarks" class="landmarks" aria-label="Explore chapters"></nav>
 </section>
+<section id="reading" class="reading" hidden aria-labelledby="reading-title"><div class="reading-toolbar"><button id="return-world" type="button" data-en="Return to the same 3D view" data-pt="Voltar à mesma vista 3D">Return to the same 3D view</button></div><h1 id="reading-title" data-en="The journey · reading view" data-pt="O percurso · versão de leitura">The journey · reading view</h1><div id="reading-chapters"></div></section>
 <section class="fallback" id="fallback"><h2 data-en="Explore the chapters without 3D" data-pt="Explorar os capítulos sem 3D">Explore the chapters without 3D</h2><nav aria-label="Chapters"><a href="../journey/#logic">01 · Logic</a><a href="../journey/#interfaces">02 · Interfaces</a><a href="../journey/#interaction">03 · Interaction</a><a href="../journey/#backend">04 · Architecture</a><a href="../journey/#opus">05 · OPUS</a><a href="../journey/#next">06 · Next chapter</a></nav></section>
 </main>
 </body></html>
