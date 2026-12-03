@@ -44,11 +44,11 @@ function run(args) {
   if (!safeStore(dir)) return deny('store-must-be-canonical-and-outside-checkout');
   const now = Date.now();
   if (operation === 'status' && rest.length === 0)
-    return statusInStore(dir, { now });
+    return statusInStore(dir, { now, target: awsTarget() });
   if (operation === 'init' && rest.length === 1 && rest[0] === '--confirm-new-store')
-    return initializeStore(dir);
+    return initializeStore(dir, { target: awsTarget() });
   if (operation === 'reserve' && rest.length === 3 && rest[2] === '--confirm-approved')
-    return reserveInStore(dir, { project: rest[0], id: rest[1], now });
+    return reserveInStore(dir, { project: rest[0], id: rest[1], now, target: awsTarget() });
   if (operation === 'close' && rest.length === 2 && rest[1] === '--verify-ec2-stopped')
     return closeVerifiedInStore(dir, { id: rest[0], now, target: awsTarget() });
   return deny('invalid-arguments-or-missing-confirmation');
@@ -56,7 +56,7 @@ function run(args) {
 
 if (process.argv.length === 3 && process.argv[2] === '--help') {
   console.log(usage);
-  console.log('\nAWS operations are read-only. Reuse the same request ID for retries. Close requires a fresh AWS stopped-state query.');
+  console.log('\nAWS operations are read-only. Reuse the same request ID for retries. Initialization and closure require a fresh AWS stopped-state query. Every ledger operation requires the same target identity.');
 } else {
   let result;
   try { result = run(process.argv.slice(2)); }
