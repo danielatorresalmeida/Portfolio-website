@@ -4,7 +4,7 @@ import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { initializeStore, reserveInStore, closeInStore, statusInStore } from './private-ledger.mjs';
+import { initializeStore, reserveInStore, closeVerifiedInStore, statusInStore } from './private-ledger.mjs';
 
 import { inspectAws } from './aws-status.mjs';
 
@@ -14,7 +14,7 @@ const usage = [
   'node ops/approval/demo-manager.mjs --store /private/canonical/path status',
   'node ops/approval/demo-manager.mjs --store /private/canonical/path init --confirm-new-store',
   'node ops/approval/demo-manager.mjs --store /private/canonical/path reserve devflow REQUEST_ID --confirm-approved',
-  'node ops/approval/demo-manager.mjs --store /private/canonical/path close REQUEST_ID --confirm-ec2-stopped',
+  'node ops/approval/demo-manager.mjs --store /private/canonical/path close REQUEST_ID --verify-ec2-stopped',
 ].join('\n');
 const deny = reason => ({ allowed: false, reason });
 const repo = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
@@ -28,12 +28,14 @@ function safeStore(dir) {
   } catch { return false; }
 }
 
+function awsTarget() {
+  return { account: process.env.PORTFOLIO_AWS_ACCOUNT,
+    instance: process.env.PORTFOLIO_AWS_INSTANCE,
+    region: 'eu-north-1', profile: process.env.PORTFOLIO_AWS_PROFILE };
+}
+
 function run(args) {
-  if (args.length === 1 && args[0] === 'aws-status') {
-    return inspectAws({ account: process.env.PORTFOLIO_AWS_ACCOUNT,
-      instance: process.env.PORTFOLIO_AWS_INSTANCE,
-      region: 'eu-north-1', profile: process.env.PORTFOLIO_AWS_PROFILE });
-  }
+  if (args.length === 1 && args[0] === 'aws-status') return inspectAws(awsTarget());
   if (args.length === 1 && args[0] === 'new-id') {
     return { allowed: true, requestId: randomBytes(16).toString('hex') };
   }
@@ -47,14 +49,14 @@ function run(args) {
     return initializeStore(dir);
   if (operation === 'reserve' && rest.length === 3 && rest[2] === '--confirm-approved')
     return reserveInStore(dir, { project: rest[0], id: rest[1], now });
-  if (operation === 'close' && rest.length === 2 && rest[1] === '--confirm-ec2-stopped')
-    return closeInStore(dir, { id: rest[0], now, instanceStopped: true });
+  if (operation === 'close' && rest.length === 2 && rest[1] === '--verify-ec2-stopped')
+    return closeVerifiedInStore(dir, { id: rest[0], now, target: awsTarget() });
   return deny('invalid-arguments-or-missing-confirmation');
 }
 
 if (process.argv.length === 3 && process.argv[2] === '--help') {
   console.log(usage);
-  console.log('\nAWS status is read-only; all approval operations are offline. Reuse the same request ID for retries. Before close, independently verify EC2 is stopped.');
+  console.log('\nAWS operations are read-only. Reuse the same request ID for retries. Close requires a fresh AWS stopped-state query.');
 } else {
   let result;
   try { result = run(process.argv.slice(2)); }
