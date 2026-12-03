@@ -17,7 +17,12 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # Accept only a successful push validation from this repository's main.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
     env:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
     environment:
@@ -35,7 +40,13 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 24
+
+      - name: Reject obsolete validated revisions
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$DEPLOY_SHA"
 
       - name: Stage and validate public website only
         run: |
@@ -48,6 +59,11 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/portfolio-public
+
+      - name: Recheck current main before publication
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$DEPLOY_SHA"
 
       - name: Deploy to GitHub Pages
         id: deployment
