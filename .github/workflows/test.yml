@@ -34,6 +34,10 @@ jobs:
         if: ${{ matrix.node-version == '20' }}
         run: npm run validate:links
 
+      - name: Validate staged GitHub Pages website
+        if: ${{ matrix.node-version == '20' }}
+        run: node scripts/stage-public-site.mjs "$RUNNER_TEMP/portfolio-public-test" "${GITHUB_SHA::8}"
+
       - name: Audit production dependencies
         if: ${{ matrix.node-version == '20' }}
         run: npm audit --omit=dev
