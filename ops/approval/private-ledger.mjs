@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { reserveDemo, closeDemo, validateLedger, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
+import { reserveDemo, closeDemo, validateLedger, reconcileDemo, RECONCILIATION_GRACE_MS, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
 
 import { inspectAws, validTarget } from './aws-status.mjs';
 import { planStart, checkStartPreflight } from './start-preflight.mjs';
@@ -193,5 +193,34 @@ export function recordStartIntentInStore(dir, { id, target } = {}, { observe, cl
     durableWrite(dir, updated, target);
     return { allowed: true, requestId: id, startIntentAt: now,
       deadline: gate.deadline, stopAt: gate.stopAt, liveStartEnabled: false };
+  });
+}
+
+// Candidate recovery transaction. No default live reconciliation observer
+// exists. A trusted coordinator must verify all in-flight AWS work, not
+// merely observe that a schedule is absent or that a deadline has passed.
+export function reconcileStartInStore(dir, { id, target } = {}, { observe, clock = Date.now } = {}) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
+  if (typeof observe !== 'function' || typeof clock !== 'function')
+    return deny('reconciliation-observer-not-configured');
+  return transaction(dir, () => {
+    const before = clock();
+    const records = readLedger(dir, before, target);
+    if (records === null) return deny('aws-target-mismatch');
+    const reservation = records.find(r => r.id === id && r.status === 'reserved');
+    if (!reservation || !Object.hasOwn(reservation, 'startIntentAt'))
+      return deny('no-consumed-open-intent');
+    if (before < reservation.deadline + RECONCILIATION_GRACE_MS)
+      return deny('reconciliation-too-early');
+    let evidence;
+    try { evidence = observe({ ...reservation }, { ...target }); }
+    catch { return deny('reconciliation-observation-failed'); }
+    const now = clock();
+    if (!Number.isSafeInteger(now) || now < before)
+      return deny('invalid-reconciliation-clock');
+    const result = reconcileDemo({ records, id, now, evidence });
+    if (!result.allowed) return result;
+    durableWrite(dir, result.records, target);
+    return { allowed: true, requestId: id, reconciledAt: now, liveStartEnabled: false };
   });
 }
