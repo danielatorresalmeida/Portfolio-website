@@ -6,6 +6,8 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { reserveDemo, closeDemo, validateLedger, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
 
+import { inspectAws } from './aws-status.mjs';
+
 const deny = reason => ({ allowed: false, reason });
 const MAX_BYTES = 16 * 1024 * 1024;
 
@@ -130,5 +132,24 @@ export function statusInStore(dir, { now } = {}) {
       remainingMinutes: DAILY_LIMIT_MINUTES - count * RESERVATION_MINUTES,
       openReservation: pending ? { ...pending, overdue: now >= pending.deadline } : null,
     };
+  });
+}
+
+// Verify the configured AWS target inside the same local transaction lock.
+// External AWS actors are not serialized by this local lock.
+export function closeVerifiedInStore(dir, { id, now, target } = {}, inspect = inspectAws) {
+  return transaction(dir, () => {
+    const records = readLedger(dir, now);
+    if (!records.some(r => r.id === id && r.status === 'reserved'))
+      return deny('no-open-reservation');
+    let observation;
+    try { observation = inspect(target); }
+    catch { return deny('aws-query-failed'); }
+    if (observation?.allowed !== true) return deny('aws-stop-verification-failed');
+    if (observation.ec2State !== 'stopped') return deny('ec2-not-stopped');
+    const result = closeDemo({ records, id, now, instanceStopped: true });
+    if (!result.allowed) return result;
+    durableWrite(dir, result.records);
+    return { allowed: true, ec2State: 'stopped' };
   });
 }
