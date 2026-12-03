@@ -43,7 +43,24 @@ The regression suite covers budget exhaustion, day rollover, midnight boundaries
 
 Each transaction acquires an exclusive lock directory, reads and validates the ledger and writes through a uniquely named private temporary file, fsync, atomic rename and directory fsync. A reservation is returned only after durable write; records remain charged after closure. Normal use must never initialize a missing ledger. Missing/corrupt state, unsafe permissions, symlink files, a surviving lock or interrupted temporary file fail closed. No automatic stale-lock deletion: confirm no operator process is active, inspect the ledger and independently verify EC2 state before manually reconciling; preserve a private backup and never reset the budget to recover. The underlying filesystem and single-operator trust assumptions matter. Concurrent processes on that same filesystem are covered by the candidate tests; cross-machine coordination is not.
 
-The API still requires a trusted clock, explicit operator authorization and actual independent EC2 stop verification. It has no command-line or web interface yet and performs no AWS operations. It does not impose a real-time hard cap or stop an instance when the operator is offline. An independently enforced expiry, startup-failure cleanup and measured runtime reconciliation remain required before unattended automation.
+The API still requires a trusted clock, explicit operator authorization and actual independent EC2 stop verification. It has no web interface and performs no AWS operations; the offline CLI below provides operator-only access. It does not impose a real-time hard cap or stop an instance when the operator is offline. An independently enforced expiry, startup-failure cleanup and measured runtime reconciliation remain required before unattended automation.
+
+### Offline operator CLI (candidate)
+
+[demo-manager.mjs](../ops/approval/demo-manager.mjs) exposes the local ledger through explicit commands. It runs only in the trusted operator's POSIX terminal, with a persistent canonical private directory outside the checkout. The command-line tool contains no AWS or email integration, and the website must never invoke it. Choose and initialize the storage directory once, after reviewing permissions and backups. These examples use a placeholder path and are not an instruction to create a live ledger during review.
+
+```sh
+node ops/approval/demo-manager.mjs --help
+node ops/approval/demo-manager.mjs --store /private/canonical/path init --confirm-new-store
+node ops/approval/demo-manager.mjs --store /private/canonical/path status
+node ops/approval/demo-manager.mjs new-id
+node ops/approval/demo-manager.mjs --store /private/canonical/path reserve devflow REQUEST_ID --confirm-approved
+node ops/approval/demo-manager.mjs --store /private/canonical/path close REQUEST_ID --confirm-ec2-stopped
+```
+
+Generate one opaque ID per original approved request and retain the association privately, outside Git. Reuse that same ID on retries; new IDs for the same email are not detected as duplicates. Reserve only after operator review. A successful reserve records a time allowance, not an actual AWS start or readiness. The close confirmation is a human assertion, not an AWS check: independently confirm the correct instance is stopped first. Status reports today's UTC allowance, an outstanding reservation and whether its deadline is overdue, not live server state. No automatic release on expiry; reconcile manually. All rejected operations return a nonzero exit code. The tests use disposable local stores and a fixed test clock in child processes. No personal data, live reservations or AWS credentials are part of the repository.
+
+Before public deployment, ensure the static site publishing process excludes operational tooling where practical and never contains any private ledger, credentials or applicant data. The code itself is not a secret. The remaining live coordinator must verify AWS state, enforce an external deadline, secure the maintenance guard and handle boot failure before a start action is enabled.
 
 ## Phase 3 — publication gates
 
