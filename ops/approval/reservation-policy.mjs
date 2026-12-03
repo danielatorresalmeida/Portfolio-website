@@ -24,7 +24,14 @@ export function validateLedger(records, now) {
         r.reservedAt > now ||
         r.deadline - r.reservedAt !== RESERVATION_MINUTES * MINUTE ||
         day(r.reservedAt) !== day(r.deadline - 1)) return false;
-    if (Object.keys(r).sort().join(',') !== 'deadline,id,project,reservedAt,status') return false;
+    const keys = Object.keys(r).sort().join(',');
+    if (keys !== 'deadline,id,project,reservedAt,status' &&
+        keys !== 'deadline,id,project,reservedAt,startIntentAt,status') return false;
+    if (Object.hasOwn(r, 'startIntentAt')) {
+      const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
+      if (!validTime(r.startIntentAt) || r.startIntentAt < r.reservedAt ||
+          r.startIntentAt > now || stopAt - r.startIntentAt < 16 * MINUTE) return false;
+    }
     if (r.status === 'reserved' && ++open > 1) return false;
     const date = day(r.reservedAt);
     const count = (counts.get(date) || 0) + 1;
@@ -69,6 +76,9 @@ export function reserveDemo({ records, id, project, now } = {}) {
 export function closeDemo({ records, id, now, instanceStopped } = {}) {
   if (!validTime(now) || !validateLedger(records, now)) return deny('invalid-ledger');
   if (instanceStopped !== true) return deny('stop-not-confirmed');
-  if (!records.some(r => r.id === id && r.status === 'reserved')) return deny('no-open-reservation');
+  const reservation = records.find(r => r.id === id && r.status === 'reserved');
+  if (!reservation) return deny('no-open-reservation');
+  // Until watchdog reconciliation exists, never release a consumed start intent.
+  if (Object.hasOwn(reservation, 'startIntentAt')) return deny('start-intent-reconciliation-required');
   return { allowed: true, records: records.map(r => r.id === id ? { ...r, status: 'closed' } : r) };
 }
