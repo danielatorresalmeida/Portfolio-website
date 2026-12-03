@@ -12,6 +12,11 @@ describe('immersive accessibility contract', () => {
     expect(doc.querySelector('#content').getAttribute('tabindex')).toBe('-1');
     expect(doc.querySelector('#reading-toggle').getAttribute('href')).toBe('../journey/');
     expect(doc.querySelector('#fallback').hidden).toBe(false);
+    const journey = new JSDOM(readFileSync(new URL('../journey/index.html', import.meta.url), 'utf8')).window.document;
+    for (const link of doc.querySelectorAll('#fallback nav a')) {
+      const id = link.getAttribute('href').split('#')[1];
+      expect(journey.getElementById(id)?.textContent.trim()).toBeTruthy();
+    }
   });
   it('provides paired translations for fallback navigation and accessible landmarks', () => {
     for (const link of doc.querySelectorAll('#fallback nav a, .skip')) {
