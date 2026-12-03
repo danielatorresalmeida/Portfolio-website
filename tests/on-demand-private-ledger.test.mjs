@@ -4,12 +4,15 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { initializeStore, reserveInStore, closeInStore } from '../ops/approval/private-ledger.mjs';
+import { initializeStore, reserveInStore, closeVerifiedInStore, statusInStore } from '../ops/approval/private-ledger.mjs';
 
 const exec = promisify(execFile);
 const now = Date.UTC(2026, 11, 3, 10);
 const id = n => n.toString(16).padStart(32, '0');
-const request = n => ({ id: id(n), project: 'devflow', now });
+const target = { account: '123456789012', instance: 'i-0123456789abcdef0', region: 'eu-north-1', profile: 'test' };
+const stopped = () => ({ allowed: true, ec2State: 'stopped' });
+const init = dir => initializeStore(dir, { target }, stopped);
+const request = n => ({ id: id(n), project: 'devflow', now, target });
 const moduleUrl = new URL('../ops/approval/private-ledger.mjs', import.meta.url).href;
 let dir;
 beforeEach(() => {
@@ -20,10 +23,10 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe.skipIf(process.platform === 'win32')('private POSIX approval ledger', () => {
   it('initializes explicitly and never resets an existing ledger', () => {
-    expect(initializeStore(dir).allowed).toBe(true);
+    expect(init(dir).allowed).toBe(true);
     expect(fs.statSync(path.join(dir, 'reservations.json')).mode & 0o777).toBe(0o600);
     expect(reserveInStore(dir, request(1)).allowed).toBe(true);
-    expect(initializeStore(dir).reason).toBe('store-not-empty');
+    expect(init(dir).reason).toBe('store-not-empty');
     expect(reserveInStore(dir, request(1)).reason).toBe('duplicate-request');
   });
   it('fails closed when the ledger is absent or corrupt', () => {
@@ -32,7 +35,7 @@ describe.skipIf(process.platform === 'win32')('private POSIX approval ledger', (
     expect(fs.existsSync(path.join(dir, 'reservations.json'))).toBe(false);
   });
   it('does not silently replace invalid JSON', () => {
-    initializeStore(dir);
+    init(dir);
     const file = path.join(dir, 'reservations.json');
     fs.writeFileSync(file, '{invalid');
     expect(reserveInStore(dir, request(1)).allowed).toBe(false);
@@ -41,9 +44,9 @@ describe.skipIf(process.platform === 'win32')('private POSIX approval ledger', (
   });
   it('rejects permissive directory and file permissions', () => {
     fs.chmodSync(dir, 0o755);
-    expect(initializeStore(dir).reason).toBe('unsafe-store');
+    expect(init(dir).reason).toBe('unsafe-store');
     fs.chmodSync(dir, 0o700);
-    initializeStore(dir);
+    init(dir);
     fs.chmodSync(path.join(dir, 'reservations.json'), 0o644);
     expect(reserveInStore(dir, request(1)).allowed).toBe(false);
   });
@@ -55,7 +58,7 @@ describe.skipIf(process.platform === 'win32')('private POSIX approval ledger', (
     expect(fs.readFileSync(target, 'utf8')).toBe('untouched');
   });
   it('blocks stale locks and interrupted temporary writes', () => {
-    initializeStore(dir);
+    init(dir);
     const lock = path.join(dir, '.approval-lock');
     fs.mkdirSync(lock);
     expect(reserveInStore(dir, request(1)).reason).toBe('store-locked');
@@ -64,17 +67,40 @@ describe.skipIf(process.platform === 'win32')('private POSIX approval ledger', (
     expect(reserveInStore(dir, request(1)).reason).toBe('reconciliation-required');
   });
   it('preserves reserved minutes across separate process invocations', async () => {
-    initializeStore(dir);
+    init(dir);
     const script = `import { reserveInStore } from ${JSON.stringify(moduleUrl)};
       console.log(JSON.stringify(reserveInStore(process.argv[1], JSON.parse(process.argv[2]))));`;
     const run = async n => JSON.parse((await exec(process.execPath, ['--input-type=module', '-e', script, dir, JSON.stringify(request(n))])).stdout);
     expect((await run(1)).remainingMinutes).toBe(100);
-    expect(closeInStore(dir, { id: id(1), now, instanceStopped: false }).reason).toBe('stop-not-confirmed');
-    expect(closeInStore(dir, { id: id(1), now, instanceStopped: true }).allowed).toBe(true);
+    expect(closeVerifiedInStore(dir, { id: id(1), now, target }, () => ({ allowed: true, ec2State: 'running' })).reason).toBe('ec2-not-stopped');
+    expect(closeVerifiedInStore(dir, { id: id(1), now, target }, stopped).allowed).toBe(true);
     expect((await run(2)).remainingMinutes).toBe(80);
   });
+  it('binds the ledger to a verified stopped target and rejects other identities', () => {
+    expect(initializeStore(dir, { target }, () => ({ allowed: true, ec2State: 'running' })).reason).toBe('ec2-not-stopped');
+    expect(initializeStore(dir, { target }, () => ({ allowed: false })).reason).toBe('aws-target-verification-failed');
+    expect(init(dir).allowed).toBe(true);
+    expect(reserveInStore(dir, request(1)).allowed).toBe(true);
+    for (const other of [{ ...target, account: '000000000000' }, { ...target, instance: 'i-00000000000000000' }]) {
+      expect(statusInStore(dir, { now, target: other }).reason).toBe('aws-target-mismatch');
+      expect(reserveInStore(dir, { ...request(2), target: other }).reason).toBe('aws-target-mismatch');
+      let called = false;
+      expect(closeVerifiedInStore(dir, { id: id(1), now, target: other }, () => { called = true; return stopped(); }).reason).toBe('aws-target-mismatch');
+      expect(called).toBe(false);
+    }
+    const data = JSON.parse(fs.readFileSync(path.join(dir, 'reservations.json'), 'utf8'));
+    expect(data.version).toBe(2);
+    expect(data.target).toEqual({ account: target.account, instance: target.instance, region: target.region });
+    expect(statusInStore(dir, { now, target }).openReservation.id).toBe(id(1));
+  });
+  it('rejects an unbound legacy ledger rather than silently migrating it', () => {
+    const file = path.join(dir, 'reservations.json');
+    fs.writeFileSync(file, JSON.stringify({ version: 1, records: [] }), { mode: 0o600 });
+    expect(reserveInStore(dir, request(1)).reason).toBe('reconciliation-required');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).version).toBe(1);
+  });
   it('allows at most one approval between concurrent processes', async () => {
-    initializeStore(dir);
+    init(dir);
     const script = `import { reserveInStore } from ${JSON.stringify(moduleUrl)};
       console.log(JSON.stringify(reserveInStore(process.argv[1], JSON.parse(process.argv[2]))));`;
     const run = async n => JSON.parse((await exec(process.execPath, ['--input-type=module', '-e', script, dir, JSON.stringify(request(n))])).stdout);
