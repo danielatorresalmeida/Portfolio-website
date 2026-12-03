@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { reserveDemo, closeDemo, validateLedger, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
 
-import { inspectAws } from './aws-status.mjs';
+import { inspectAws, validTarget } from './aws-status.mjs';
 
 const deny = reason => ({ allowed: false, reason });
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -25,7 +25,14 @@ function syncDirectory(dir) {
   try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
 
-function readLedger(dir, now) {
+function identity(target) {
+  return { account: target.account, region: target.region, instance: target.instance };
+}
+function sameTarget(a, b) {
+  return a && Object.keys(a).sort().join(',') === 'account,instance,region' &&
+    a.account === b.account && a.region === b.region && a.instance === b.instance;
+}
+function readLedger(dir, now, target) {
   const fd = fs.openSync(path.join(dir, 'reservations.json'),
     fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   try {
@@ -34,17 +41,17 @@ function readLedger(dir, now) {
         (st.mode & 0o777) !== 0o600 || st.size > MAX_BYTES)
       throw Error('unsafe ledger');
     const data = JSON.parse(fs.readFileSync(fd, 'utf8'));
-    if (!data || Object.keys(data).sort().join(',') !== 'records,version' ||
-        data.version !== 1 || !validateLedger(data.records, now))
+    if (!data || Object.keys(data).sort().join(',') !== 'records,target,version' ||
+        data.version !== 2 || !validateLedger(data.records, now))
       throw Error('invalid ledger');
-    return data.records;
+    return sameTarget(data.target, target) ? data.records : null;
   } finally { fs.closeSync(fd); }
 }
 
-function durableWrite(dir, records) {
+function durableWrite(dir, records, target) {
   const file = path.join(dir, 'reservations.json');
   const tmp = path.join(dir, '.pending-' + randomBytes(16).toString('hex'));
-  const content = JSON.stringify({ version: 1, records }) + '\n';
+  const content = JSON.stringify({ version: 2, target: identity(target), records }) + '\n';
   if (Buffer.byteLength(content) > MAX_BYTES) throw Error('ledger size limit');
   try {
     const fd = fs.openSync(tmp, 'wx', 0o600);
@@ -85,41 +92,40 @@ function transaction(dir, work) {
 
 // Deliberate one-time initialization in a newly created empty private directory.
 // Never automatically initialize when a normal read/reserve fails.
-export function initializeStore(dir) {
+export function initializeStore(dir, { target } = {}, inspect = inspectAws) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
   return transaction(dir, () => {
     if (fs.readdirSync(dir).some(name => name !== '.approval-lock'))
       return deny('store-not-empty');
-    durableWrite(dir, []);
+    let observation;
+    try { observation = inspect(target); } catch { return deny('aws-query-failed'); }
+    if (observation?.allowed !== true) return deny('aws-target-verification-failed');
+    if (observation.ec2State !== 'stopped') return deny('ec2-not-stopped');
+    durableWrite(dir, [], target);
     return { allowed: true };
   });
 }
 
 // The clock and confirmation come from a trusted operator, never a visitor.
 // Return an approval only after durable write has completed.
-export function reserveInStore(dir, { id, project, now } = {}) {
+export function reserveInStore(dir, { id, project, now, target } = {}) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
   return transaction(dir, () => {
-    const records = readLedger(dir, now);
+    const records = readLedger(dir, now, target);
+    if (records === null) return deny('aws-target-mismatch');
     const result = reserveDemo({ records, id, project, now });
     if (!result.allowed) return result;
-    durableWrite(dir, result.records);
+    durableWrite(dir, result.records, target);
     return { allowed: true, reservation: result.reservation, remainingMinutes: result.remainingMinutes };
   });
 }
 
-export function closeInStore(dir, { id, now, instanceStopped } = {}) {
-  return transaction(dir, () => {
-    const records = readLedger(dir, now);
-    const result = closeDemo({ records, id, now, instanceStopped });
-    if (!result.allowed) return result;
-    durableWrite(dir, result.records);
-    return { allowed: true };
-  });
-}
-
 /** Private status snapshot under the same exclusive transaction lock. */
-export function statusInStore(dir, { now } = {}) {
+export function statusInStore(dir, { now, target } = {}) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
   return transaction(dir, () => {
-    const records = readLedger(dir, now);
+    const records = readLedger(dir, now, target);
+    if (records === null) return deny('aws-target-mismatch');
     const date = new Date(now).toISOString().slice(0, 10);
     const count = records.filter(r =>
       new Date(r.reservedAt).toISOString().slice(0, 10) === date).length;
@@ -138,8 +144,10 @@ export function statusInStore(dir, { now } = {}) {
 // Verify the configured AWS target inside the same local transaction lock.
 // External AWS actors are not serialized by this local lock.
 export function closeVerifiedInStore(dir, { id, now, target } = {}, inspect = inspectAws) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
   return transaction(dir, () => {
-    const records = readLedger(dir, now);
+    const records = readLedger(dir, now, target);
+    if (records === null) return deny('aws-target-mismatch');
     if (!records.some(r => r.id === id && r.status === 'reserved'))
       return deny('no-open-reservation');
     let observation;
@@ -149,7 +157,7 @@ export function closeVerifiedInStore(dir, { id, now, target } = {}, inspect = in
     if (observation.ec2State !== 'stopped') return deny('ec2-not-stopped');
     const result = closeDemo({ records, id, now, instanceStopped: true });
     if (!result.allowed) return result;
-    durableWrite(dir, result.records);
+    durableWrite(dir, result.records, target);
     return { allowed: true, ec2State: 'stopped' };
   });
 }
