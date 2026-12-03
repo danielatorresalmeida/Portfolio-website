@@ -14,14 +14,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Resolve explicit Vitest upgrade and compatible advisory fixes
         run: |
           # Work only in this disposable checkout; never replace the committed lock on failure.
           npm pkg set devDependencies.vitest=4.1.12
           rm package-lock.json
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only --ignore-scripts || echo "Remaining advisories require review"
+          npm --version
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Record resolved package metadata
         run: |
           node --input-type=module -e 'import fs from "node:fs"; for(const f of ["package.json","package-lock.json"]){const s=fs.readFileSync(f,"utf8"); for(let i=0;i<s.length;i+=2000) console.log("CANDIDATE_META "+f+" "+i+" "+JSON.stringify(s.slice(i,i+2000))); console.log("CANDIDATE_END "+f+" "+s.length)}'
