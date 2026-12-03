@@ -22,6 +22,7 @@ export function planStart({ records, id, now, target } = {}) {
   const reservation = records.find(r => r.id === id && r.status === 'reserved');
   if (!reservation || reservation.project !== 'devflow') return deny('no-approved-reservation');
   if (Object.hasOwn(reservation, 'startIntentAt')) return deny('start-intent-already-recorded');
+  if (Object.hasOwn(reservation, 'preparationAt')) return deny('preparation-already-recorded');
   const stopAt = Math.floor(reservation.deadline / MINUTE) * MINUTE - 2 * MINUTE;
   // Do not initiate a new boot with too little time left.
   if (now >= reservation.deadline || stopAt - now < 16 * MINUTE)
