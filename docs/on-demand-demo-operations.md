@@ -29,6 +29,14 @@ After the remaining safety gates are met, an AWS administrator can register the 
 
 The document preflight is not atomic with the host's maintenance toggle: the existing controller must enforce this guard inside its shared lock before unattended use. Do not start the host or register the document merely to run offline tests. The new Vitest regression file validates the document structure and fixed command ordering; actual AWS registration, IAM policy enforcement, shell failure behavior and full lifecycle require separate validation. No AWS document, role or endpoint has been created.
 
+### Daily approval reservation policy (offline candidate)
+
+The shared policy in [reservation-policy.mjs](../ops/approval/reservation-policy.mjs) reserves 20 minutes per approved request: 15 minutes for the proposed demo and 5 minutes for startup and shutdown. Its initial UTC-day allowance is 120 minutes (six reservations). Reservations crossing midnight UTC are rejected, except an exact midnight deadline. Only DevFlow is enabled. Opaque operator-generated 32-character lowercase hexadecimal request IDs are retained to reject replay, including across day boundaries. A failed or expired reservation is not automatically released: independent verification of EC2 stopped is required to close it. Closing does not refund any reserved minutes.
+
+The policy is deliberately pure: it does not call AWS, store data, approve an email, measure actual runtime or stop an instance. A future trusted coordinator must atomically read, reserve and durably commit the ledger before issuing StartInstances; serialize all approvals and closure, keep records outside the public repository, use a trusted UTC clock, and reject missing/corrupt state. A visitor must never supply the ledger or the stop confirmation. Do not initialize a new empty ledger on every request. If the reservation deadline is exceeded or a boot fails, the external coordinator must verify safe cleanup and reconcile actual EC2 runtime. The host expiry timer and the planning allowance are not yet a hard daily spending or runtime cap. No extra services or AWS resources are provisioned by this change.
+
+The regression suite covers budget exhaustion, day rollover, midnight boundaries, unknown projects, invalid ledgers, duplicate IDs, unresolved reservations and confirmation of instance stop. These are policy tests, not concurrent datastore or live AWS tests.
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
