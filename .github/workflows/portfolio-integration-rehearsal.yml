@@ -1,0 +1,48 @@
+name: Final portfolio integration rehearsal
+on:
+  push:
+    branches: [feature/portfolio-final-integration-check]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Prepare temporary combined tree (no commit or push)
+        run: node ops/rehearsal/prepare-integration.mjs
+      - name: Install audited locked dependencies
+        run: npm ci
+      - run: npm audit --audit-level=moderate
+      - run: npm test
+      - run: npm run validate:links
+      - name: Build isolated public artifact
+        run: node scripts/stage-public-site.mjs "$RUNNER_TEMP/portfolio-public" "${GITHUB_SHA::8}"
+      - name: Install browser
+        if: matrix.node-version == '24'
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+          install-chromedriver: true
+      - name: Browser validation including both sets of checks
+        if: matrix.node-version == '24'
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BIN: ${{ steps.chrome.outputs.chromedriver-path }}
+        run: |
+          npm run test:a11y
+          npm run test:e2e
+          npm run test:visual
+          node ops/rehearsal/staged-browser.mjs "$RUNNER_TEMP/portfolio-public"
