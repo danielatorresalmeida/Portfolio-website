@@ -5,7 +5,7 @@ const STATES = new Set(['pending', 'running', 'stopping', 'stopped', 'shutting-d
 const PINGS = new Set(['Online', 'ConnectionLost', 'Inactive']);
 const matches = (value, re) => typeof value === 'string' && re.test(value);
 
-function validTarget(t) {
+export function validTarget(t) {
   return t && matches(t.account, /^\d{12}$/) &&
     matches(t.instance, /^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$/) &&
     t.region === 'eu-north-1' &&
