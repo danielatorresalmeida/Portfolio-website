@@ -309,6 +309,7 @@ function render(){
  document.documentElement.lang=lang;
  document.title=tr('From Music to Software | Torres Almeida Digital','Da música ao software | Torres Almeida Digital');
  for(const el of document.querySelectorAll('[data-en][data-pt]'))el.textContent=tr(el.dataset.en,el.dataset.pt);
+ for(const el of document.querySelectorAll('[data-aria-en][data-aria-pt]'))el.setAttribute('aria-label',tr(el.dataset.ariaEn,el.dataset.ariaPt));
  $('language').textContent=tr('PT','EN');$('language').setAttribute('aria-label',tr('Switch to Portuguese','Mudar para inglês'));
  $('left').setAttribute('aria-label',tr('Rotate left','Rodar para a esquerda'));$('right').setAttribute('aria-label',tr('Rotate right','Rodar para a direita'));
  $('zoom-in').setAttribute('aria-label',tr('Zoom in','Aproximar'));$('zoom-out').setAttribute('aria-label',tr('Zoom out','Afastar'));
@@ -331,7 +332,7 @@ function render(){
  links.append(button(tr('Reading view','Versão de leitura'),showReading));
  if(detailOpen)renderDetail();syncFishing();syncNote();pianoFeedback();syncLab();syncTasks();syncAPI();
 }
-function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark)active.focus({preventScroll:true});else if(restoreLandmark)$('overview').focus({preventScroll:true})}
+function select(i){const restoreLandmark=!!document.activeElement?.closest('#landmarks');selected=i;closeDetail(false);render();world?.focus(i);const active=$('landmarks').children[i];if(active&&restoreLandmark){active.focus({preventScroll:true});active.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})}else if(restoreLandmark)$('overview').focus({preventScroll:true})}
 $('language').hidden=false;$('enter').hidden=false;
 $('language').addEventListener('click',()=>{lang=tr('pt-PT','en');try{localStorage.setItem('portfolio-language',lang==='en'?'en-US':lang)}catch{}render();if(readingOpen){renderReading();syncFishing();syncNote();syncLab();syncTasks();syncAPI();(selected<0?$('reading-title'):$('reading-'+chapters[selected].id))?.scrollIntoView({block:'start'})}});
 $('overview').addEventListener('click',()=>select(-1));
@@ -571,15 +572,16 @@ function createWorld(T){
   if(e.pointerType==='mouse'&&e.button!==0&&e.button!==1)return;
   if(e.pointerType==='mouse'&&e.button===1)e.preventDefault();
   if(!points.size)dragged=false;
+  else dragged=true; // Multi-touch must never turn into an accidental click.
   points.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
   canvas.setPointerCapture(e.pointerId);
  }
  function move(e){
   const old=points.get(e.pointerId);if(!old)return;
-  const dx=e.clientX-old.x,dy=e.clientY-old.y;
+  const dx=e.clientX-old.x;
   if(points.size===2){
    const other=[...points.entries()].find(([id])=>id!==e.pointerId)?.[1];
-   if(other){const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>8)zoomBy(after/before)}
+   if(other){const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>8&&after>8)zoomBy(after/before)}
    dragged=true;
   }else if(points.size===1){
    if(Math.hypot(e.clientX-old.startX,e.clientY-old.startY)>5)dragged=true;
@@ -587,7 +589,7 @@ function createWorld(T){
   }
   points.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
  }
- function up(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);if(!points.size&&!dragged&&e.type==='pointerup')pick(e);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}
+ function up(e){if(!points.has(e.pointerId))return;if(e.type!=='pointerup')dragged=true;points.delete(e.pointerId);if(!points.size&&!dragged&&e.type==='pointerup')pick(e);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}
  function wheel(e){if(e.ctrlKey||e.metaKey)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?mount.clientHeight:1;zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY*factor,-180,180)*.0025))}
  canvas.addEventListener('mousedown',suppressMiddle);canvas.addEventListener('auxclick',suppressMiddle);
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);
