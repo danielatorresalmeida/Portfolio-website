@@ -94,3 +94,19 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 .api-steps li[data-stage=waiting]{border-style:dashed}
 .api-lab [data-api-status]{font-weight:650;min-height:1.5em}
 .api-lab [data-api-result]{border-left:3px solid var(--gold)}
+
+/* Narrow-screen reflow; preserve the continuous 3D camera and controls. */
+.world-top button,.hud button{min-width:44px}
+@media(max-width:480px){
+ .entry{padding:1.5rem 1rem}
+ .entry h1{font-size:clamp(2rem,10vw,3.2rem);max-width:100%;overflow-wrap:break-word}
+ .hud{padding:.75rem 1rem}
+ .hud nav{min-width:0;gap:.45rem .8rem}
+ .world-top{gap:.4rem}
+ .world-top button{padding:.55rem .65rem}
+ .world-top button:last-child{margin-left:0}
+ .chapter-panel,.detail-panel{min-width:0;margin-inline:.6rem;padding:.85rem}
+ .project-evidence,.inline-exhibit{min-width:0;padding:.65rem}
+ .reading{width:calc(100% - 1.2rem);min-width:0}
+ .landmarks{scroll-padding-inline:.8rem}
+}
