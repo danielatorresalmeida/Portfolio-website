@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Trusted local operator only. This CLI never calls AWS or sends email.
+// Trusted local operator only. AWS integration is read-only; no cloud writes or email.
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { initializeStore, reserveInStore, closeInStore, statusInStore } from './private-ledger.mjs';
 
+import { inspectAws } from './aws-status.mjs';
+
 const usage = [
+  'node ops/approval/demo-manager.mjs aws-status',
   'node ops/approval/demo-manager.mjs new-id',
   'node ops/approval/demo-manager.mjs --store /private/canonical/path status',
   'node ops/approval/demo-manager.mjs --store /private/canonical/path init --confirm-new-store',
@@ -26,6 +29,11 @@ function safeStore(dir) {
 }
 
 function run(args) {
+  if (args.length === 1 && args[0] === 'aws-status') {
+    return inspectAws({ account: process.env.PORTFOLIO_AWS_ACCOUNT,
+      instance: process.env.PORTFOLIO_AWS_INSTANCE,
+      region: 'eu-north-1', profile: process.env.PORTFOLIO_AWS_PROFILE });
+  }
   if (args.length === 1 && args[0] === 'new-id') {
     return { allowed: true, requestId: randomBytes(16).toString('hex') };
   }
@@ -46,7 +54,7 @@ function run(args) {
 
 if (process.argv.length === 3 && process.argv[2] === '--help') {
   console.log(usage);
-  console.log('\nOffline only. Reuse the same request ID for retries. Before close, independently verify EC2 is stopped.');
+  console.log('\nAWS status is read-only; all approval operations are offline. Reuse the same request ID for retries. Before close, independently verify EC2 is stopped.');
 } else {
   let result;
   try { result = run(process.argv.slice(2)); }
