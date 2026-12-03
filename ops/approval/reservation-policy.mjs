@@ -26,14 +26,24 @@ export function validateLedger(records, now) {
         r.deadline - r.reservedAt !== RESERVATION_MINUTES * MINUTE ||
         day(r.reservedAt) !== day(r.deadline - 1)) return false;
     const keys = Object.keys(r).sort().join(',');
-    if (keys !== 'deadline,id,project,reservedAt,status' &&
-        keys !== 'deadline,id,project,reservedAt,startIntentAt,status' &&
-        keys !== 'deadline,id,project,reconciledAt,reservedAt,startIntentAt,status') return false;
+    const baseKeys = ['deadline', 'id', 'project', 'reservedAt', 'status'];
+    const hasPrep = Object.hasOwn(r, 'preparationAt');
+    const hasStart = Object.hasOwn(r, 'startIntentAt');
+    const hasRecovery = Object.hasOwn(r, 'reconciledAt');
+    const expectedKeys = [...baseKeys, ...(hasPrep ? ['preparationAt'] : []),
+      ...(hasStart ? ['startIntentAt'] : []), ...(hasRecovery ? ['reconciledAt'] : [])].sort().join(',');
+    if (keys !== expectedKeys) return false;
+    if (hasPrep) {
+      const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
+      if (!validTime(r.preparationAt) || r.preparationAt < r.reservedAt ||
+          r.preparationAt > now || stopAt - r.preparationAt < 16 * MINUTE ||
+          (hasStart && r.startIntentAt < r.preparationAt)) return false;
+    }
     if (Object.hasOwn(r, 'reconciledAt') &&
-        (!Object.hasOwn(r, 'startIntentAt') || r.status !== 'closed' ||
+        (!(hasPrep || hasStart) || r.status !== 'closed' ||
          !validTime(r.reconciledAt) || r.reconciledAt > now ||
          r.reconciledAt < r.deadline + RECONCILIATION_GRACE_MS)) return false;
-    if (r.status === 'closed' && Object.hasOwn(r, 'startIntentAt') &&
+    if (r.status === 'closed' && (hasPrep || hasStart) &&
         !Object.hasOwn(r, 'reconciledAt')) return false;
     if (Object.hasOwn(r, 'startIntentAt')) {
       const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
@@ -87,7 +97,7 @@ export function closeDemo({ records, id, now, instanceStopped } = {}) {
   const reservation = records.find(r => r.id === id && r.status === 'reserved');
   if (!reservation) return deny('no-open-reservation');
   // Consumed intents must use the dedicated reconciliation path.
-  if (Object.hasOwn(reservation, 'startIntentAt')) return deny('start-intent-reconciliation-required');
+  if (Object.hasOwn(reservation, 'startIntentAt') || Object.hasOwn(reservation, 'preparationAt')) return deny('start-intent-reconciliation-required');
   return { allowed: true, records: records.map(r => r.id === id ? { ...r, status: 'closed' } : r) };
 }
 
@@ -99,7 +109,7 @@ export function closeDemo({ records, id, now, instanceStopped } = {}) {
 export function reconcileDemo({ records, id, now, evidence } = {}) {
   if (!validateLedger(records, now)) return deny('invalid-ledger');
   const reservation = records.find(r => r.id === id && r.status === 'reserved');
-  if (!reservation || !Object.hasOwn(reservation, 'startIntentAt'))
+  if (!reservation || !(Object.hasOwn(reservation, 'startIntentAt') || Object.hasOwn(reservation, 'preparationAt')))
     return deny('no-consumed-open-intent');
   if (now < reservation.deadline + RECONCILIATION_GRACE_MS)
     return deny('reconciliation-too-early');
