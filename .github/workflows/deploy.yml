@@ -37,17 +37,17 @@ jobs:
         with:
           node-version: 18
 
-      - name: Inject version into all HTML files
+      - name: Stage and validate public website only
         run: |
           VERSION="${DEPLOY_SHA::8}"
           echo "Using version: $VERSION"
           node scripts/sync-home-route.mjs
-          node scripts/inject-asset-version.mjs --version "$VERSION" --root "."
+          node scripts/stage-public-site.mjs "$RUNNER_TEMP/portfolio-public" "$VERSION"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./
+          path: ${{ runner.temp }}/portfolio-public
 
       - name: Deploy to GitHub Pages
         id: deployment
