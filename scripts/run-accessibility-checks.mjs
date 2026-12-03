@@ -5,6 +5,7 @@ import { buildChromeDriver, shouldRunBrowserChecks, startStaticServer } from "..
 const PAGES = [
   { name: "portfolio-home", path: "/" },
   { name: "resume-site", path: "/resume-site-only/" },
+  { name: "demo-requests-draft", path: "/demos/" },
 ];
 
 const AXE_OPTIONS = {
