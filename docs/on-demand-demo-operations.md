@@ -131,6 +131,22 @@ AWS references:
 - https://docs.aws.amazon.com/cli/latest/reference/ssm/send-command.html
 - https://docs.aws.amazon.com/cli/latest/reference/ssm/get-command-invocation.html
 
+### Scoped IAM policy plan (candidate)
+
+[policy-plan.mjs](../ops/iam/policy-plan.mjs) generates four IAM documents from the privately configured target: a read-only identity policy, a candidate operator identity policy, a watchdog execution permissions policy and a watchdog execution role trust policy. It generates JSON only; there are no AWS API calls, role changes or real account identifiers in the repository.
+
+The read-only policy grants regional EC2 and SSM status reads. The operator adds regional command invocation and schedule listing reads, inspection of the named SSM document, StartInstances on the exact bound EC2 ARN, SendCommand on the named document and bound instance, CreateSchedule/GetSchedule within the dedicated watchdog group and name prefix, and PassRole for the one watchdog role with iam:PassedToService limited to scheduler.amazonaws.com. The watchdog role grants only StopInstances on that bound EC2. Its trust policy limits assumption to the Scheduler service with the exact source account and schedule-group ARN. The operator cannot create roles, change documents, open SSM sessions, update/delete schedules, start other instances or terminate instances through these grants.
+
+Important limitations: some list/read APIs require Resource "*", so the AWS region condition does not prevent reading other resources in that region. IAM does not enforce the private reservation budget, per-request schedule deadline, SSM hash/version pin, or normal-stop parameters merely through these grants. The schedule-name prefix permits multiple schedules within that namespace; trusted coordinator code must enforce uniqueness and reconciliation. The watchdog role itself can stop the designated instance, including if invoked with undesirable stop parameters. It is not a general-purpose role. No operator trust policy has been invented: choose a dedicated trusted identity, short-lived authentication and review effective permissions including other attached policies, permission boundaries and organizational controls. Do not attach this policy to a visitor, broad administrator profile or the EC2 instance role. A candidate policy is not proof of effective least privilege.
+
+Do not provision or attach these policies yet. A separate administrator must review and create the dedicated group, roles and fixed SSM document only after approval. Keep the start grant disabled until durable preparation-before-scheduling, dispatch journaling, recovery and independent stop validation are complete. Test actual allowed and denied API operations safely using the dedicated identity, including other-instance and other-document denial, and review AWS IAM Access Analyzer findings. Scheduler cleanup and independent operation-settlement evidence are not implemented; schedule deletion/update are deliberately not granted to the candidate operator. Review any later cleanup permission separately. Six offline tests verify policy structure and scope, not AWS authorization semantics or account-plan eligibility.
+
+AWS authorization references:
+- https://docs.aws.amazon.com/service-authorization/latest/reference/list_scheduler.html
+- https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html
+- https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html
+- https://docs.aws.amazon.com/scheduler/latest/UserGuide/cross-service-confused-deputy-prevention.html
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
