@@ -37,6 +37,14 @@ The policy is deliberately pure: it does not call AWS, store data, approve an em
 
 The regression suite covers budget exhaustion, day rollover, midnight boundaries, unknown projects, invalid ledgers, duplicate IDs, unresolved reservations and confirmation of instance stop. These are policy tests, not concurrent datastore or live AWS tests.
 
+### Private local ledger (candidate)
+
+[private-ledger.mjs](../ops/approval/private-ledger.mjs) adds explicit one-time initialization and local serialized reservation and closure transactions. It is intended for a single trusted operator on a persistent POSIX local filesystem outside the checkout, using a canonical absolute directory owned by the operator with mode 0700 and a regular single-link ledger file with mode 0600. It is not a browser module, cloud datastore or distributed lock. Do not store it in GitHub, GitHub Pages, an ephemeral runner/CloudShell location, shared sync folders or the EC2 being stopped. Use a persistent operator filesystem (e.g. a local Linux/WSL filesystem), not a Windows-mounted filesystem with incompatible permissions. No real ledger or approval IDs are committed. The initial storage location must be explicitly chosen and backed up privately.
+
+Each transaction acquires an exclusive lock directory, reads and validates the ledger and writes through a uniquely named private temporary file, fsync, atomic rename and directory fsync. A reservation is returned only after durable write; records remain charged after closure. Normal use must never initialize a missing ledger. Missing/corrupt state, unsafe permissions, symlink files, a surviving lock or interrupted temporary file fail closed. No automatic stale-lock deletion: confirm no operator process is active, inspect the ledger and independently verify EC2 state before manually reconciling; preserve a private backup and never reset the budget to recover. The underlying filesystem and single-operator trust assumptions matter. Concurrent processes on that same filesystem are covered by the candidate tests; cross-machine coordination is not.
+
+The API still requires a trusted clock, explicit operator authorization and actual independent EC2 stop verification. It has no command-line or web interface yet and performs no AWS operations. It does not impose a real-time hard cap or stop an instance when the operator is offline. An independently enforced expiry, startup-failure cleanup and measured runtime reconciliation remain required before unattended automation.
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
