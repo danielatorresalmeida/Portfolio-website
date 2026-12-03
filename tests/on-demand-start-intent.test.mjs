@@ -41,19 +41,34 @@ describe.skipIf(process.platform === 'win32')('durable single-use start intent',
     expect(claim({ id: 'b'.repeat(32) }).reason).toBe('no-approved-reservation');
     expect(status().openReservation.startIntentAt).toBeUndefined();
   });
-  it('does not consume an intent when a watchdog or stopped-state observation fails', () => {
-    expect(claim({}, { observe: () => { throw Error('unavailable'); } }).reason).toBe('start-observation-failed');
-    expect(claim({}, { observe: () => ({ ec2: stopped(), otherSchedulesCleared: true }) }).reason).toBe('watchdog-not-verified');
-    expect(claim({}, { observe: p => ({ ...observe(p), ec2: { allowed: true, ec2State: 'running' } }) }).reason).toBe('ec2-not-verified-stopped');
-    expect(claim({}, { observe: p => ({ ...observe(p), otherSchedulesCleared: false }) }).reason).toBe('prior-watchdogs-unreconciled');
+  it.each([
+    ['start-observation-failed', () => { throw Error('unavailable'); }],
+    ['watchdog-not-verified', () => ({ ec2: stopped(), otherSchedulesCleared: true })],
+    ['ec2-not-verified-stopped', p => ({ ...observe(p), ec2: { allowed: true, ec2State: 'running' } })],
+    ['prior-watchdogs-unreconciled', p => ({ ...observe(p), otherSchedulesCleared: false })],
+  ])('retains the preparation marker on %s and blocks retries', (reason, observer) => {
+    expect(claim({}, { observe: observer }).reason).toBe(reason);
+    expect(status().openReservation).toMatchObject({ preparationAt: now });
     expect(status().openReservation.startIntentAt).toBeUndefined();
+    expect(claim().reason).toBe('preparation-already-recorded');
+    expect(closeVerifiedInStore(dir, { id, now, target }, stopped).reason).toBe('start-intent-reconciliation-required');
   });
-  it('rechecks the clock after observations and rejects a late or regressed clock', () => {
-    for (const [after, reason] of [[now + 3 * minute, 'insufficient-start-window'], [now - 1, 'invalid-start-clock']]) {
+  it.each([[now + 3 * minute, 'insufficient-start-window'], [now - 1, 'invalid-start-clock']])
+    ('rechecks the clock after observations and preserves preparation on failure', (after, reason) => {
       let calls = 0;
       expect(claim({}, { clock: () => calls++ === 0 ? now : after }).reason).toBe(reason);
-    }
-    expect(status().openReservation.startIntentAt).toBeUndefined();
+      expect(status().openReservation.startIntentAt).toBeUndefined();
+      expect(status().openReservation.preparationAt).toBe(now);
+    });
+  it('persists preparation before the observer can perform any side effect', () => {
+    const result = claim({}, { observe: plan => {
+      const data = JSON.parse(fs.readFileSync(path.join(dir, 'reservations.json'), 'utf8'));
+      expect(data.records[0].preparationAt).toBe(now);
+      expect(data.records[0].startIntentAt).toBeUndefined();
+      return observe(plan);
+    } });
+    expect(result.allowed).toBe(true);
+    expect(status().openReservation).toMatchObject({ preparationAt: now, startIntentAt: now });
   });
   it('blocks closure and subsequent approvals until the consumed intent is reconciled', () => {
     expect(claim().allowed).toBe(true);
@@ -119,6 +134,16 @@ describe.skipIf(process.platform === 'win32')('consumed intent reconciliation', 
     expect(statusInStore(dir, { now: recoverAt, target })).toMatchObject({ remainingMinutes: 100, openReservation: null });
     expect(reserveInStore(dir, { id, target, project: 'devflow', now: recoverAt }).reason).toBe('duplicate-request');
     expect(reserveInStore(dir, { id: 'b'.repeat(32), target, project: 'devflow', now: recoverAt }).remainingMinutes).toBe(80);
+  });
+  it('reconciles an interrupted preparation without inventing a start intent', () => {
+    expect(claim({}, { observe: () => { throw Error('ambiguous side effect'); } }).reason).toBe('start-observation-failed');
+    expect(recover({}, { observe: () => ({ ...evidence, watchdogsSettled: false }) }).reason).toBe('watchdogs-not-reconciled');
+    expect(recover().allowed).toBe(true);
+    const data = JSON.parse(fs.readFileSync(path.join(dir, 'reservations.json'), 'utf8'));
+    expect(data.records[0]).toMatchObject({ id, status: 'closed', preparationAt: now, reconciledAt: recoverAt });
+    expect(data.records[0].startIntentAt).toBeUndefined();
+    expect(statusInStore(dir, { now: recoverAt, target })).toMatchObject({ remainingMinutes: 100, openReservation: null });
+    expect(reserveInStore(dir, { id, target, project: 'devflow', now: recoverAt }).reason).toBe('duplicate-request');
   });
   it('serializes competing reconciliation processes', async () => {
     expect(claim().allowed).toBe(true);
