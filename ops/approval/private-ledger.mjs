@@ -8,6 +8,7 @@ import { reserveDemo, closeDemo, validateLedger, reconcileDemo, RECONCILIATION_G
 
 import { inspectAws, validTarget } from './aws-status.mjs';
 import { planStart, checkStartPreflight } from './start-preflight.mjs';
+import { buildAwsStartCommands, buildInvocationQuery, verifyCreatedWatchdog, verifyStartResponse, verifySentCommand, verifyInvocation } from './aws-operations.mjs';
 
 const deny = reason => ({ allowed: false, reason });
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -227,5 +228,102 @@ export function reconcileStartInStore(dir, { id, target } = {}, { observe, clock
     if (!result.allowed) return result;
     durableWrite(dir, result.records, target);
     return { allowed: true, requestId: id, reconciledAt: now, liveStartEnabled: false };
+  });
+}
+
+// Integrated pilot simulation: a deliberately injected fake transport only.
+// No default transport, live CLI command, automatic retries or AWS writes.
+export function runDemoSimulationInStore(dir, { id, target, documentPin } = {}, { simulate, clock } = {}) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
+  if (typeof simulate !== 'function' || typeof clock !== 'function')
+    return deny('simulation-not-configured');
+  return transaction(dir, () => {
+    let last = clock();
+    let records = readLedger(dir, last, target);
+    if (records === null) return deny('aws-target-mismatch');
+    const built = buildAwsStartCommands({ records, id, now: last, target, documentPin });
+    if (!built.allowed) return built;
+    const { plan, commands } = built;
+    const initialRecords = records;
+    const result = reason => ({ allowed: false, reason, liveStartEnabled: false });
+    const tick = () => {
+      const t = clock();
+      if (!Number.isSafeInteger(t) || t < last) throw Error('invalid simulation clock');
+      last = t;
+      return t;
+    };
+    const persist = (patch, now) => {
+      const next = records.map(r => r.id === id ? { ...r, ...patch } : r);
+      if (!validateLedger(next, now)) throw Error('invalid journal transition');
+      durableWrite(dir, next, target);
+      records = next;
+    };
+    const query = args => simulate([...args]);
+    const inspect = () => inspectAws(target, query);
+    // Initial read-only checks; no external writes until preparation is durable.
+    let listing, stopped;
+    try {
+      stopped = inspect();
+      listing = query(commands.listWatchdogs);
+    } catch { return result('initial-observation-failed'); }
+    if (!stopped.allowed || stopped.ec2State !== 'stopped') return result('ec2-not-verified-stopped');
+    if (!Array.isArray(listing?.Schedules) || listing.Schedules.length || listing.NextToken)
+      return result('prior-watchdogs-unreconciled');
+    const preparedAt = tick();
+    if (!planStart({ records, id, now: preparedAt, target }).allowed)
+      return result('insufficient-start-window');
+    persist({ preparationAt: preparedAt }, preparedAt);
+    let created, observed;
+    try {
+      created = query(commands.createWatchdog);
+      observed = query(commands.getWatchdog);
+      stopped = inspect();
+    } catch { return result('watchdog-outcome-uncertain'); }
+    if (!verifyCreatedWatchdog(plan, created, observed)) return result('watchdog-not-verified');
+    const startAt = tick();
+    const gate = checkStartPreflight({ records: initialRecords, id, now: startAt, target,
+      ec2: stopped, watchdog: observed, otherSchedulesCleared: true });
+    if (!gate.allowed) return gate;
+    // Journal the only dispatch attempt before invoking the simulated operation.
+    persist({ startIntentAt: startAt, ec2DispatchAt: startAt }, startAt);
+    let started;
+    try { started = query(commands.startInstance); }
+    catch { return result('ec2-start-outcome-uncertain'); }
+    if (!verifyStartResponse(target, started)) return result('ec2-start-outcome-uncertain');
+
+    // Bounded polling for simulation, with no sleeps or retries of write calls.
+    let online = false;
+    for (let n = 0; n < 6; n++) {
+      if (plan.stopAt - tick() < 6 * 60_000) break;
+      const state = inspect();
+      if (!state.allowed || !['pending', 'running'].includes(state.ec2State)) break;
+      if (state.ec2State === 'running' && state.ssmOnline === true) { online = true; break; }
+    }
+    if (!online) return result('ssm-not-verified-online');
+    const sendAt = tick();
+    if (plan.stopAt - sendAt < 6 * 60_000) return result('insufficient-ssm-window');
+    persist({ ssmDispatchAt: sendAt }, sendAt);
+    let sent;
+    try { sent = verifySentCommand({ target, documentPin, requestId: id, response: query(commands.sendDemoCommand) }); }
+    catch { return result('ssm-send-outcome-uncertain'); }
+    if (!sent.allowed) return result('ssm-send-outcome-uncertain');
+    const commandId = sent.commandId;
+    persist({ commandId }, tick());
+    const invocation = buildInvocationQuery({ target, commandId });
+    if (!invocation.allowed) return result('invalid-command-query');
+    for (let n = 0; n < 6; n++) {
+      if (tick() >= plan.stopAt) break;
+      let response;
+      try { response = query(invocation.args); } catch { return result('invocation-outcome-uncertain'); }
+      const checked = verifyInvocation({ target, documentPin, commandId, response });
+      if (checked.allowed) {
+        const readyAt = tick();
+        if (readyAt >= plan.stopAt) return result('readiness-window-expired');
+        persist({ privateReadyAt: readyAt }, readyAt);
+        return { allowed: true, requestId: id, commandId, simulatedPrivateReady: true, liveStartEnabled: false };
+      }
+      if (!['Pending', 'InProgress', 'Delayed'].includes(response?.Status)) break;
+    }
+    return result('private-demo-not-verified');
   });
 }
