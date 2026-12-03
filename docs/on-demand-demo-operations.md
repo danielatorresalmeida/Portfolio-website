@@ -163,6 +163,12 @@ Nine simulated integration cases check success, stale schedules, ambiguous watch
 
 Follow the [gated pilot runbook](private-aws-pilot-runbook.md) for read-only preflight, explicitly approved private host maintenance, independent watchdog rehearsal and final end-to-end acceptance. Stop at any failed gate. The simulated coordinator is not a live transport and must not be connected directly to the AWS CLI.
 
+## Public artifact boundary
+
+The proposed GitHub Pages workflow stages a new directory outside the checkout using scripts/stage-public-site.mjs. Only tracked files within the reviewed public root files and static route/asset prefixes are copied; operational code, documentation, tests, draft demos and untracked files are excluded. Symlinked public assets are rejected. The staged HTML is versioned and local links/assets are checked before upload. Pull request CI builds and validates the same staging layout without deploying. Review the allowlist if another intentional public route or file type is needed; do not broaden it to the whole repository. The unlinked draft demos route remains excluded until explicit publication approval.
+
+This boundary reduces what is uploaded to Pages, but does not make a public GitHub repository private or guarantee detection of sensitive data accidentally committed to an approved asset path. Actual credentials, ledgers and account-specific configuration must remain outside Git. Existing public repository contents remain visible. Review the staged site's complete routes and assets before merge; no deployment has been triggered by the draft PR.
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
