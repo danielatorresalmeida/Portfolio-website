@@ -175,6 +175,11 @@ export function recordStartIntentInStore(dir, { id, target } = {}, { observe, cl
     if (records === null) return deny('aws-target-mismatch');
     const plan = planStart({ records, id, now: before, target });
     if (!plan.allowed) return plan;
+    // Commit the attempt BEFORE the observer may create a watchdog.
+    // Once this marker exists, even an ambiguous failure requires reconciliation.
+    const prepared = records.map(r => r.id === id ? { ...r, preparationAt: before } : r);
+    if (!validateLedger(prepared, before)) return deny('invalid-preparation-intent');
+    durableWrite(dir, prepared, target);
     let observed;
     try { observed = observe(plan, target); }
     catch { return deny('start-observation-failed'); }
@@ -188,7 +193,7 @@ export function recordStartIntentInStore(dir, { id, target } = {}, { observe, cl
       otherSchedulesCleared: observed?.otherSchedulesCleared,
     });
     if (!gate.allowed) return gate;
-    const updated = records.map(r => r.id === id ? { ...r, startIntentAt: now } : r);
+    const updated = prepared.map(r => r.id === id ? { ...r, startIntentAt: now } : r);
     if (!validateLedger(updated, now)) return deny('invalid-start-intent');
     durableWrite(dir, updated, target);
     return { allowed: true, requestId: id, startIntentAt: now,
@@ -208,7 +213,7 @@ export function reconcileStartInStore(dir, { id, target } = {}, { observe, clock
     const records = readLedger(dir, before, target);
     if (records === null) return deny('aws-target-mismatch');
     const reservation = records.find(r => r.id === id && r.status === 'reserved');
-    if (!reservation || !Object.hasOwn(reservation, 'startIntentAt'))
+    if (!reservation || !(Object.hasOwn(reservation, 'startIntentAt') || Object.hasOwn(reservation, 'preparationAt')))
       return deny('no-consumed-open-intent');
     if (before < reservation.deadline + RECONCILIATION_GRACE_MS)
       return deny('reconciliation-too-early');
