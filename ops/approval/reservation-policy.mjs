@@ -32,7 +32,22 @@ export function validateLedger(records, now) {
     const hasRecovery = Object.hasOwn(r, 'reconciledAt');
     const expectedKeys = [...baseKeys, ...(hasPrep ? ['preparationAt'] : []),
       ...(hasStart ? ['startIntentAt'] : []), ...(hasRecovery ? ['reconciledAt'] : [])].sort().join(',');
-    if (keys !== expectedKeys) return false;
+    const dispatchKeys = ['ec2DispatchAt', 'ssmDispatchAt', 'commandId', 'privateReadyAt'].filter(k => Object.hasOwn(r, k));
+    if (keys !== [...expectedKeys.split(','), ...dispatchKeys].sort().join(',')) return false;
+    const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
+    const ec2 = Object.hasOwn(r, 'ec2DispatchAt'), ssm = Object.hasOwn(r, 'ssmDispatchAt');
+    const command = Object.hasOwn(r, 'commandId'), ready = Object.hasOwn(r, 'privateReadyAt');
+    if (ec2 && (!hasPrep || !hasStart || !validTime(r.ec2DispatchAt) ||
+        r.ec2DispatchAt < r.startIntentAt || r.ec2DispatchAt > now ||
+        stopAt - r.ec2DispatchAt < 16 * MINUTE)) return false;
+    if (ssm && (!ec2 || !validTime(r.ssmDispatchAt) ||
+        r.ssmDispatchAt < r.ec2DispatchAt || r.ssmDispatchAt > now ||
+        stopAt - r.ssmDispatchAt < 6 * MINUTE)) return false;
+    if (command && (!ssm || typeof r.commandId !== 'string' ||
+        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.commandId))) return false;
+    if (ready && (!command || !validTime(r.privateReadyAt) ||
+        r.privateReadyAt < r.ssmDispatchAt || r.privateReadyAt > now ||
+        r.privateReadyAt >= stopAt)) return false;
     if (hasPrep) {
       const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
       if (!validTime(r.preparationAt) || r.preparationAt < r.reservedAt ||
