@@ -8,18 +8,33 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 const cli = fileURLToPath(new URL('../ops/approval/demo-manager.mjs', import.meta.url));
 const root = fileURLToPath(new URL('../', import.meta.url));
 const id = 'a'.repeat(32);
-let tmp, dir, clock;
+let tmp, dir, clock, env;
 beforeEach(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-manager-')));
   dir = path.join(tmp, 'private');
   fs.mkdirSync(dir, { mode: 0o700 });
   clock = path.join(tmp, 'test-clock.cjs');
   fs.writeFileSync(clock, 'Date.now = () => Date.UTC(2026, 11, 3, 10);');
+  const account = '123456789012', instance = 'i-0123456789abcdef0';
+  const fakeAws = path.join(tmp, 'aws');
+  fs.writeFileSync(fakeAws, `#!${process.execPath}
+const [service, op] = process.argv.slice(2);
+const account = '${account}', instance = '${instance}';
+const state = process.env.TEST_EC2_STATE;
+if (state === 'error') process.exit(1);
+if (service === 'sts' && op === 'get-caller-identity') console.log(JSON.stringify({ Account: account, Arn: 'arn:aws:iam::' + account + ':role/test' }));
+else if (service === 'ec2' && op === 'describe-instances') console.log(JSON.stringify({ Reservations: [{ OwnerId: account, Instances: [{ InstanceId: instance, State: { Name: state } }] }] }));
+else if (service === 'ssm' && op === 'describe-instance-information') console.log(JSON.stringify({ InstanceInformationList: [] }));
+else process.exit(2);
+`, { mode: 0o700 });
+  env = { ...process.env, PATH: tmp + path.delimiter + process.env.PATH,
+    PORTFOLIO_AWS_ACCOUNT: account, PORTFOLIO_AWS_INSTANCE: instance,
+    PORTFOLIO_AWS_PROFILE: 'test', TEST_EC2_STATE: 'stopped' };
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function run(...args) {
-  const result = spawnSync(process.execPath, ['--require', clock, cli, ...args], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, ['--require', clock, cli, ...args], { encoding: 'utf8', env });
   if (result.error) throw result.error;
   expect(result.stderr).toBe('');
   return { code: result.status, ...JSON.parse(result.stdout) };
@@ -55,12 +70,19 @@ describe.skipIf(process.platform === 'win32')('offline demo manager CLI', () => 
     expect(status.openReservation).toMatchObject({ id, project: 'devflow', overdue: false });
     expect(local('reserve', 'devflow', id, '--confirm-approved').reason).toBe('duplicate-request');
   });
-  it('requires explicit stop confirmation before closing and keeps the reservation charged', () => {
+  it('requires actual AWS stop verification before closing and keeps the reservation charged', () => {
     local('init', '--confirm-new-store');
     local('reserve', 'devflow', id, '--confirm-approved');
     expect(local('close', id).code).toBe(1);
     expect(local('status').openReservation.id).toBe(id);
-    expect(local('close', id, '--confirm-ec2-stopped').code).toBe(0);
+    expect(local('close', id, '--confirm-ec2-stopped').code).toBe(1);
+    for (const state of ['running', 'pending', 'stopping', 'terminated', 'error']) {
+      env.TEST_EC2_STATE = state;
+      expect(local('close', id, '--verify-ec2-stopped').code).toBe(1);
+      expect(local('status').openReservation.id).toBe(id);
+    }
+    env.TEST_EC2_STATE = 'stopped';
+    expect(local('close', id, '--verify-ec2-stopped').code).toBe(0);
     expect(local('status')).toMatchObject({ openReservation: null, remainingMinutes: 100 });
   });
   it('rejects extra arguments and does not implement cloud commands', () => {
