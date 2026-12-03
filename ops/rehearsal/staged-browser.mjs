@@ -9,10 +9,14 @@ const forbidden=['ops','docs','tests','scripts','.github','demos','node_modules'
 for(const name of forbidden)assert.ok(!fs.existsSync(path.join(root,name)),name+' leaked into public artifact');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp'};
 const missing=[];
+let mountPrefix='';
 const server=http.createServer((req,res)=>{
   try{
     let pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
-    if(pathname.startsWith('/Portfolio-website/'))pathname=pathname.slice('/Portfolio-website'.length);
+    if(mountPrefix){
+      if(!pathname.startsWith(mountPrefix+'/'))throw Error('wrong mount prefix');
+      pathname=pathname.slice(mountPrefix.length);
+    }
     let file=path.resolve(root,'.'+pathname);
     if(!file.startsWith(root+path.sep)&&file!==root)throw Error('outside root');
     if(fs.existsSync(file)&&fs.statSync(file).isDirectory())file=path.join(file,'index.html');
@@ -27,6 +31,7 @@ let driver;
 try {
   driver=await buildChromeDriver();
   for(const prefix of ['', '/Portfolio-website']){
+    mountPrefix=prefix;
     for(const width of [390,1366]){
       await driver.manage().window().setRect({width,height:900});
       await driver.get(base+prefix+'/immersive/');
