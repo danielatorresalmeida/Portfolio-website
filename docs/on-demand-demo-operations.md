@@ -159,6 +159,10 @@ The local ledger now contains an integrated runDemoSimulationInStore transaction
 
 Nine simulated integration cases check success, stale schedules, ambiguous watchdog creation, mismatched watchdog readback, ambiguous EC2 start, unavailable SSM, ambiguous SSM dispatch, missing readiness and absent simulation dependency. The simulation requires an empty watchdog group for the first pilot, not automatic cleanup. The polling loops are bounded test loops, not real-time AWS waiting or a production transport. A later live implementation must use reviewed real-time polling deadlines, fresh state and schedule verification, a fully verified document pin, dedicated IAM permissions and tested independent stop and settlement evidence. A successful simulated readiness result explicitly sets liveStartEnabled: false. This branch has not created or changed any AWS resource.
 
+## First private AWS pilot
+
+Follow the [gated pilot runbook](private-aws-pilot-runbook.md) for read-only preflight, explicitly approved private host maintenance, independent watchdog rehearsal and final end-to-end acceptance. Stop at any failed gate. The simulated coordinator is not a live transport and must not be connected directly to the AWS CLI.
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
