@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Start the approved DevFlow Hub private demonstration only. Operator use; no public access or arbitrary commands.",
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "startDevFlow",
+      "precondition": {
+        "StringEquals": [
+          "platformType",
+          "Linux"
+        ]
+      },
+      "inputs": {
+        "timeoutSeconds": "300",
+        "runCommand": [
+          "set -eu",
+          "test -x /usr/local/sbin/portfolio-demo-control",
+          "test ! -e /etc/portfolio-demo/maintenance",
+          "systemctl is-active --quiet docker.service",
+          "mountpoint -q /mnt/devflow-pgdata",
+          "mountpoint -q /var/lib/docker/volumes/devflow-demo-staging_pgdata/_data",
+          "test /mnt/devflow-pgdata/pgdata -ef /var/lib/docker/volumes/devflow-demo-staging_pgdata/_data",
+          "test \"$(systemctl show devflow-demo.service -p ActiveState --value)\" = inactive",
+          "/usr/local/sbin/portfolio-demo-control start devflow",
+          "systemctl is-active --quiet devflow-demo.service",
+          "systemctl is-active --quiet portfolio-demo-expiry@devflow-demo.timer",
+          "systemctl is-active --quiet portfolio-host-idle.timer",
+          "systemctl list-timers --all --no-pager portfolio-demo-expiry@devflow-demo.timer portfolio-host-idle.timer",
+          "echo PRIVATE_DEMO_READY"
+        ]
+      }
+    }
+  ]
+}
