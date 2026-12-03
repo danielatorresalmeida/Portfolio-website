@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { reserveDemo, closeDemo, validateLedger, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
 
 import { inspectAws, validTarget } from './aws-status.mjs';
+import { planStart, checkStartPreflight } from './start-preflight.mjs';
 
 const deny = reason => ({ allowed: false, reason });
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -159,5 +160,38 @@ export function closeVerifiedInStore(dir, { id, now, target } = {}, inspect = in
     if (!result.allowed) return result;
     durableWrite(dir, result.records, target);
     return { allowed: true, ec2State: 'stopped' };
+  });
+}
+
+// Candidate transaction only. There is deliberately no default live watchdog
+// observer, start adapter or CLI command. The caller must be trusted.
+export function recordStartIntentInStore(dir, { id, target } = {}, { observe, clock = Date.now } = {}) {
+  if (!validTarget(target)) return deny('invalid-aws-target');
+  if (typeof observe !== 'function' || typeof clock !== 'function')
+    return deny('start-observer-not-configured');
+  return transaction(dir, () => {
+    const before = clock();
+    const records = readLedger(dir, before, target);
+    if (records === null) return deny('aws-target-mismatch');
+    const plan = planStart({ records, id, now: before, target });
+    if (!plan.allowed) return plan;
+    let observed;
+    try { observed = observe(plan, target); }
+    catch { return deny('start-observation-failed'); }
+    const now = clock();
+    if (!Number.isSafeInteger(now) || now < before)
+      return deny('invalid-start-clock');
+    const gate = checkStartPreflight({
+      records, id, now, target,
+      ec2: observed?.ec2,
+      watchdog: observed?.watchdog,
+      otherSchedulesCleared: observed?.otherSchedulesCleared,
+    });
+    if (!gate.allowed) return gate;
+    const updated = records.map(r => r.id === id ? { ...r, startIntentAt: now } : r);
+    if (!validateLedger(updated, now)) return deny('invalid-start-intent');
+    durableWrite(dir, updated, target);
+    return { allowed: true, requestId: id, startIntentAt: now,
+      deadline: gate.deadline, stopAt: gate.stopAt, liveStartEnabled: false };
   });
 }
