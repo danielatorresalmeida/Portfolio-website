@@ -11,8 +11,10 @@ const validTime = n => Number.isSafeInteger(n) && n >= 0 && n <= 8_640_000_000_0
 const statuses = new Set(['reserved', 'closed']);
 const deny = reason => ({ allowed: false, reason });
 
-function validateLedger(records, now) {
-  if (!Array.isArray(records)) return false;
+export function validateLedger(records, now) {
+  if (!validTime(now) || !Array.isArray(records)) return false;
+  const counts = new Map();
+  let open = 0;
   const ids = new Set();
   for (const r of records) {
     if (!r || typeof r !== 'object' ||
@@ -22,6 +24,12 @@ function validateLedger(records, now) {
         r.reservedAt > now ||
         r.deadline - r.reservedAt !== RESERVATION_MINUTES * MINUTE ||
         day(r.reservedAt) !== day(r.deadline - 1)) return false;
+    if (Object.keys(r).sort().join(',') !== 'deadline,id,project,reservedAt,status') return false;
+    if (r.status === 'reserved' && ++open > 1) return false;
+    const date = day(r.reservedAt);
+    const count = (counts.get(date) || 0) + 1;
+    if (count * RESERVATION_MINUTES > DAILY_LIMIT_MINUTES) return false;
+    counts.set(date, count);
     ids.add(r.id);
   }
   return true;
