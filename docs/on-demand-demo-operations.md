@@ -85,6 +85,19 @@ Ledger schema version 2 stores the verified AWS account, region and EC2 instance
 
 Version 1 ledgers are rejected without automatic conversion or reset. No live ledger has been installed in this project; if an older private ledger exists, preserve it and require a reviewed migration retaining its history. Do not initialize a replacement ledger merely to bypass a mismatch. The private store is not tamper-proof against its trusted filesystem owner; backups, controlled access and a single canonical ledger remain required. This binding does not serialize external AWS actions or establish a hard runtime cap. No live AWS call, IAM change, or instance start is performed by preparing these changes in GitHub.
 
+### Start preflight and independent watchdog (candidate)
+
+[start-preflight.mjs](../ops/approval/start-preflight.mjs) prepares a deterministic one-time EventBridge Scheduler request for an already-approved DevFlow reservation. The schedule targets only normal EC2 StopInstances for the bound instance, via a dedicated same-account execution role. It is scheduled at the UTC minute boundary at least two minutes before the reservation deadline; a new boot is rejected when less than 16 minutes remain before that scheduled stop. The actual demo may therefore be shorter than 15 minutes. The schedule uses no flexible window, no retries and retains its record for reconciliation. The policy does not enable live starts. A matching GetSchedule readback must confirm the expected schedule ARN, identity, exact execution time, enabled state, target and retry settings; the host must also be verified stopped, and other watchdogs must have been reconciled.
+
+No Scheduler group, execution role, schedule, AWS write adapter or start command has been installed. Before enabling the actual start operation, a trusted coordinator must read the identity-bound ledger under its exclusive lock, verify and reconcile prior watchdogs, create and read back the current schedule, durably record a single-use start intent, and prevent replays. A stale schedule must not stop later maintenance or a different session. Do not start the host for unrelated work until the prior schedule and possible in-flight delivery have been reconciled. The EC2 must remain dedicated to the approved demo for the entire watchdog window. No forced stop, termination, arbitrary target or automatic retry is authorized.
+
+EventBridge Scheduler operates with minute-level precision; a successfully created schedule does not prove that the target input is valid, the execution role works or a stop request will be delivered. Verify permissions, cost and free-plan availability, test a real watchdog with explicit approval, check the normal guest shutdown behavior and independently reconcile the final stopped state. The independent watchdog is a fallback, not a hard runtime or billing guarantee. Host-side graceful expiry and startup-failure cleanup remain necessary; do not activate unattended operation until both are validated. Tests use synthetic targets and simulated observations only.
+
+References:
+- https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html
+- https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html
+- https://docs.aws.amazon.com/scheduler/latest/UserGuide/troubleshooting.html
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
