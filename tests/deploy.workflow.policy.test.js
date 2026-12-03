@@ -4,80 +4,68 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "yaml";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DEPLOY_WORKFLOW_PATH = path.join(__dirname, "..", ".github", "workflows", "deploy.yml");
-const DEPLOY_WORKFLOW = fs.readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-const DEPLOY_WORKFLOW_DOC = parseDocument(DEPLOY_WORKFLOW);
-const DEPLOY_WORKFLOW_CONFIG = DEPLOY_WORKFLOW_DOC.toJSON();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const workflow = parseDocument(fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "deploy.yml"), "utf8")).toJSON();
+const trigger = workflow.on || workflow.true;
+const expectedIf = [
+  "github.event.workflow_run.conclusion == 'success'",
+  "github.event.workflow_run.event == 'push'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+].join(" && ");
+const expectedExpression = '$' + '{{ ' + expectedIf + ' }}';
+const normalize = value => String(value).replace(/\s+/g, " ").trim();
 
-function getOnConfig(workflow) {
-  return workflow.on || workflow.true || workflow["on"] || workflow["true"];
-}
+const valid = {
+  eventName: "workflow_run",
+  workflowName: "Run Tests",
+  workflowRunType: "completed",
+  headBranch: "main",
+  workflowRunConclusion: "success",
+  upstreamEvent: "push",
+  headRepository: "owner/site",
+  repository: "owner/site",
+};
 
-function canDeployForEvent(workflow, event) {
-  const onConfig = getOnConfig(workflow);
-  const workflowRun = onConfig?.workflow_run;
-  const deployJob = workflow.jobs?.deploy;
-
-  if (!workflowRun || !deployJob) return false;
-  if (event.eventName !== "workflow_run") return false;
-  if (!workflowRun.workflows?.includes(event.workflowName)) return false;
-  if (!workflowRun.types?.includes(event.workflowRunType)) return false;
-  if (!workflowRun.branches?.includes(event.headBranch)) return false;
-
-  const expectedIf = "${{ github.event.workflow_run.conclusion == 'success' }}";
-  if (deployJob.if !== expectedIf) return false;
-  return event.workflowRunConclusion === "success";
+function canDeployForEvent(event) {
+  const run = trigger?.workflow_run;
+  return Boolean(run &&
+    event.eventName === "workflow_run" &&
+    run.workflows.includes(event.workflowName) &&
+    run.types.includes(event.workflowRunType) &&
+    run.branches.includes(event.headBranch) &&
+    normalize(workflow.jobs.deploy.if) === expectedExpression &&
+    event.workflowRunConclusion === "success" &&
+    event.upstreamEvent === "push" &&
+    event.headBranch === "main" &&
+    event.headRepository === event.repository &&
+    Boolean(event.repository));
 }
 
 describe("deploy workflow policy", () => {
   it("is triggered only by Run Tests workflow completion on main", () => {
-    const onConfig = getOnConfig(DEPLOY_WORKFLOW_CONFIG);
-    expect(onConfig.workflow_run.workflows).toEqual(["Run Tests"]);
-    expect(onConfig.workflow_run.types).toEqual(["completed"]);
-    expect(onConfig.workflow_run.branches).toEqual(["main"]);
-    expect(onConfig.workflow_dispatch).toBeUndefined();
+    expect(trigger.workflow_run.workflows).toEqual(["Run Tests"]);
+    expect(trigger.workflow_run.types).toEqual(["completed"]);
+    expect(trigger.workflow_run.branches).toEqual(["main"]);
+    expect(Object.keys(trigger)).toEqual(["workflow_run"]);
   });
 
-  it("deploys only successful tested SHA from workflow_run event", () => {
-    const deployJob = DEPLOY_WORKFLOW_CONFIG.jobs.deploy;
-    expect(deployJob.if).toBe("${{ github.event.workflow_run.conclusion == 'success' }}");
-    expect(deployJob.env.DEPLOY_SHA).toBe("${{ github.event.workflow_run.head_sha }}");
-
-    const checkoutStep = deployJob.steps.find((step) => step.uses === "actions/checkout@v4");
-    expect(checkoutStep?.with?.ref).toBe("${{ github.event.workflow_run.head_sha }}");
+  it("deploys only successful tested SHA from same-repository push to main", () => {
+    const deployJob = workflow.jobs.deploy;
+    expect(normalize(deployJob.if)).toBe(expectedExpression);
+    expect(deployJob.env.DEPLOY_SHA).toBe('$' + '{{ github.event.workflow_run.head_sha }}');
+    const checkout = deployJob.steps.find(step => step.uses === "actions/checkout@v4");
+    expect(checkout?.with?.ref).toBe('$' + '{{ github.event.workflow_run.head_sha }}');
   });
 
-  it("simulates deploy gate decisions from workflow events", () => {
-    expect(
-      canDeployForEvent(DEPLOY_WORKFLOW_CONFIG, {
-        eventName: "workflow_run",
-        workflowName: "Run Tests",
-        workflowRunType: "completed",
-        headBranch: "main",
-        workflowRunConclusion: "success",
-      })
-    ).toBe(true);
-
-    expect(
-      canDeployForEvent(DEPLOY_WORKFLOW_CONFIG, {
-        eventName: "workflow_run",
-        workflowName: "Run Tests",
-        workflowRunType: "completed",
-        headBranch: "main",
-        workflowRunConclusion: "failure",
-      })
-    ).toBe(false);
-
-    expect(
-      canDeployForEvent(DEPLOY_WORKFLOW_CONFIG, {
-        eventName: "workflow_dispatch",
-        workflowName: "Run Tests",
-        workflowRunType: "completed",
-        headBranch: "main",
-        workflowRunConclusion: "success",
-      })
-    ).toBe(false);
+  it("simulates the allowed event and rejects all mismatched fields", () => {
+    expect(canDeployForEvent(valid)).toBe(true);
+    for (const change of [
+      {workflowRunConclusion: "failure"}, {workflowRunConclusion: "cancelled"},
+      {eventName: "workflow_dispatch"}, {upstreamEvent: "pull_request"},
+      {upstreamEvent: "workflow_dispatch"}, {headBranch: "feature"},
+      {headRepository: "fork/site"}, {headRepository: undefined},
+      {workflowName: "Other workflow"}, {workflowRunType: "requested"},
+    ]) expect(canDeployForEvent({...valid, ...change})).toBe(false);
   });
 });
