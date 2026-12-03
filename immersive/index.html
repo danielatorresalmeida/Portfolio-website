@@ -9,9 +9,9 @@
 <script type="module" src="./world.mjs"></script>
 </head>
 <body>
-<a class="skip" href="#content">Skip to content</a>
-<header class="hud"><a class="brand" href="../home/">TORRES ALMEIDA<span>.</span></a><nav aria-label="Portfolio"><a href="../home/#projects" data-en="Projects" data-pt="Projetos">Projects</a><a href="../resume-site-only/">CV</a><a id="reading-toggle" href="../journey/" data-en="Reading view" data-pt="Versão de leitura">Reading view</a></nav><button id="language" type="button" hidden>PT</button></header>
-<main id="content">
+<a class="skip" href="#content" data-en="Skip to content" data-pt="Saltar para o conteúdo">Skip to content</a>
+<header class="hud"><a class="brand" href="../home/">TORRES ALMEIDA<span>.</span></a><nav aria-label="Portfolio" data-aria-en="Portfolio" data-aria-pt="Portfólio"><a href="../home/#projects" data-en="Projects" data-pt="Projetos">Projects</a><a href="../resume-site-only/">CV</a><a id="reading-toggle" href="../journey/" data-en="Reading view" data-pt="Versão de leitura">Reading view</a></nav><button id="language" type="button" hidden>PT</button></header>
+<main id="content" tabindex="-1">
 <section id="entry" class="entry">
 <div class="entry-copy">
 <p class="eyebrow" data-en="AN INTERACTIVE DEVELOPER JOURNEY" data-pt="UM PERCURSO INTERATIVO EM SOFTWARE DEVELOPMENT">AN INTERACTIVE DEVELOPER JOURNEY</p>
@@ -31,17 +31,17 @@
 <g fill="#d6e0ce" stroke="#617b6a" stroke-width="2"><path d="M248 288 280 270 312 288 280 307Z"/><path d="M248 288V319L280 337V307Z"/><path d="M280 307 312 288V319L280 337Z"/></g>
 <g fill="#f7e5b7"><circle cx="280" cy="128" r="5"/><circle cx="471" cy="244" r="5"/><circle cx="88" cy="245" r="5"/></g>
 <g stroke="#b79a61" stroke-opacity=".65" fill="none"><path d="M70 95Q280 25 490 95"/><path d="M70 106Q280 36 490 106"/><path d="M70 117Q280 47 490 117"/><path d="M70 128Q280 58 490 128"/><path d="M70 139Q280 69 490 139"/></g>
-</svg><p>00 — 06 / LEARNING BY BUILDING</p></div>
+</svg><p data-en="00 — 06 / LEARNING BY BUILDING" data-pt="00 — 06 / APRENDER A CONSTRUIR">00 — 06 / LEARNING BY BUILDING</p></div>
 </section>
-<section id="experience" class="experience" hidden aria-label="Interactive world">
+<section id="experience" class="experience" hidden aria-label="Interactive world" data-aria-en="Interactive world" data-aria-pt="Mundo interativo">
 <div id="viewport" class="viewport"></div>
-<div class="world-top"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
+<div class="world-top" role="group" aria-label="Camera controls" data-aria-en="Camera controls" data-aria-pt="Controlos da câmara"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
 <div id="world-status" role="status" class="world-status"></div>
 <aside id="chapter-panel" class="chapter-panel" aria-labelledby="scene-title"><p class="eyebrow" id="scene-number"></p><h2 id="scene-title"></h2><p id="scene-description"></p><div id="scene-links" class="scene-links"></div></aside>
 <aside id="detail-panel" class="detail-panel" hidden aria-labelledby="detail-title"><div class="detail-head"><h2 id="detail-title" tabindex="-1"></h2><button id="close-detail" type="button" data-en="Close" data-pt="Fechar">Close</button></div><div id="detail-content"></div></aside>
-<nav id="landmarks" class="landmarks" aria-label="Explore chapters"></nav>
+<nav id="landmarks" class="landmarks" aria-label="Explore chapters" data-aria-en="Explore chapters" data-aria-pt="Explorar capítulos"></nav>
 </section>
 <section id="reading" class="reading" hidden aria-labelledby="reading-title"><div class="reading-toolbar"><button id="return-world" type="button" data-en="Return to the same 3D view" data-pt="Voltar à mesma vista 3D">Return to the same 3D view</button></div><h1 id="reading-title" data-en="The journey · reading view" data-pt="O percurso · versão de leitura">The journey · reading view</h1><div id="reading-chapters"></div></section>
-<section class="fallback" id="fallback"><h2 data-en="Explore the chapters without 3D" data-pt="Explorar os capítulos sem 3D">Explore the chapters without 3D</h2><nav aria-label="Chapters"><a href="../journey/#logic">01 · Logic</a><a href="../journey/#interfaces">02 · Interfaces</a><a href="../journey/#interaction">03 · Interaction</a><a href="../journey/#backend">04 · Architecture</a><a href="../journey/#opus">05 · OPUS</a><a href="../journey/#next">06 · Next chapter</a></nav></section>
+<section class="fallback" id="fallback"><h2 data-en="Explore the chapters without 3D" data-pt="Explorar os capítulos sem 3D">Explore the chapters without 3D</h2><nav aria-label="Chapters" data-aria-en="Chapters" data-aria-pt="Capítulos"><a href="../journey/#logic" data-en="01 · Logic" data-pt="01 · Lógica">01 · Logic</a><a href="../journey/#interfaces" data-en="02 · Interfaces" data-pt="02 · Interfaces">02 · Interfaces</a><a href="../journey/#interaction" data-en="03 · Interaction" data-pt="03 · Interação">03 · Interaction</a><a href="../journey/#backend" data-en="04 · Architecture" data-pt="04 · Arquitetura">04 · Architecture</a><a href="../journey/#opus" data-en="05 · OPUS" data-pt="05 · OPUS">05 · OPUS</a><a href="../journey/#next" data-en="06 · Next chapter" data-pt="06 · Próximo capítulo">06 · Next chapter</a></nav></section>
 </main>
 </body></html>
