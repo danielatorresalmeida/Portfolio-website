@@ -17,7 +17,10 @@ jobs:
           node-version: '22'
       - name: Resolve explicit Vitest upgrade and compatible advisory fixes
         run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vitest@4.1.12
+          # Work only in this disposable checkout; never replace the committed lock on failure.
+          npm pkg set devDependencies.vitest=4.1.12
+          rm package-lock.json
+          npm install --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --ignore-scripts || echo "Remaining advisories require review"
       - name: Record resolved package metadata
         run: |
