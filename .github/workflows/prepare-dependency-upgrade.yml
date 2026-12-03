@@ -1,0 +1,36 @@
+name: Prepare dependency upgrade candidate
+on:
+  push:
+    branches: [feature/dependency-security-upgrade]
+    paths: ['.github/workflows/prepare-dependency-upgrade.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve explicit Vitest upgrade and compatible advisory fixes
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vitest@4.1.12
+          npm audit fix --package-lock-only --ignore-scripts || echo "Remaining advisories require review"
+      - name: Record resolved package metadata
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; for(const f of ["package.json","package-lock.json"]){const s=fs.readFileSync(f,"utf8"); for(let i=0;i<s.length;i+=2000) console.log("CANDIDATE_META "+f+" "+i+" "+JSON.stringify(s.slice(i,i+2000))); console.log("CANDIDATE_END "+f+" "+s.length)}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-candidate
+          path: |
+            package.json
+            package-lock.json
+      - name: Install resolved candidate and audit
+        run: |
+          npm ci
+          npm audit --audit-level=moderate
+      - name: Test candidate
+        run: npm test
