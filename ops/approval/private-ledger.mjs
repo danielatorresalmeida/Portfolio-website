@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { reserveDemo, closeDemo, validateLedger } from './reservation-policy.mjs';
+import { reserveDemo, closeDemo, validateLedger, DAILY_LIMIT_MINUTES, RESERVATION_MINUTES } from './reservation-policy.mjs';
 
 const deny = reason => ({ allowed: false, reason });
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -111,5 +111,24 @@ export function closeInStore(dir, { id, now, instanceStopped } = {}) {
     if (!result.allowed) return result;
     durableWrite(dir, result.records);
     return { allowed: true };
+  });
+}
+
+/** Private status snapshot under the same exclusive transaction lock. */
+export function statusInStore(dir, { now } = {}) {
+  return transaction(dir, () => {
+    const records = readLedger(dir, now);
+    const date = new Date(now).toISOString().slice(0, 10);
+    const count = records.filter(r =>
+      new Date(r.reservedAt).toISOString().slice(0, 10) === date).length;
+    const pending = records.find(r => r.status === 'reserved');
+    return {
+      allowed: true,
+      dayUtc: date,
+      dailyLimitMinutes: DAILY_LIMIT_MINUTES,
+      reservedMinutes: count * RESERVATION_MINUTES,
+      remainingMinutes: DAILY_LIMIT_MINUTES - count * RESERVATION_MINUTES,
+      openReservation: pending ? { ...pending, overdue: now >= pending.deadline } : null,
+    };
   });
 }
