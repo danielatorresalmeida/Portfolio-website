@@ -118,7 +118,7 @@ The SSM request requires a reviewed numeric document version and the SHA-256 doc
 
 Before connecting a live write transport:
 - Review scoped IAM roles and the existing AWS plan/quotas. Register the fixed SSM document with a reviewed version/hash only after authorization.
-- Persist the preparation intent before creating any scheduler resource. The current consumed-start intent is recorded after watchdog verification, so there is an unresolved crash window if schedule creation succeeds before that intent is recorded. Do not execute the generated write commands directly or enable automatic closure while a possible watchdog exists.
+- Persist the preparation intent before creating any scheduler resource. The candidate preparation transaction below now journals this before invoking the observer; the actual AWS transport remains disabled. Do not execute the generated write commands directly or enable automatic closure while a possible watchdog exists.
 - Reconcile all prior schedules and potentially in-flight calls, use one trusted coordinator, disable implicit retries on non-idempotent/ambiguous writes, and persist the accepted command identifier before treating a start as complete. Verify EC2 and SSM status within the reservation deadline.
 - Test the independent shutdown and full private pilot with explicit operator approval before public exposure. The existing maintenance guard must be enforced inside the host controller lock.
 
@@ -146,6 +146,12 @@ AWS authorization references:
 - https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html
 - https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html
 - https://docs.aws.amazon.com/scheduler/latest/UserGuide/cross-service-confused-deputy-prevention.html
+
+### Durable preparation before watchdog creation (candidate)
+
+The start-intent transaction first validates the bound reservation and time window, then durably writes a preparationAt marker before invoking the trusted watchdog observer. A failed, ambiguous or interrupted observer leaves the preparation marker in place, even when no startIntentAt was recorded. Retrying the same preparation or using ordinary verified closure is blocked. The existing reconciliation transaction handles both partial preparation and consumed start intents after the grace period, with independent settlement evidence. History, budget and request IDs are preserved. No new schema version is needed for existing records; older software rejects the new field rather than ignoring it.
+
+Tests cover the persisted marker visible before the observer runs, observer failure, insufficient remaining time, clock regression, concurrent attempts and recovery from partial preparation. The observer remains injected and simulated; this is not yet a live AWS write path. The next coordinator must journal each dispatch attempt before its external write, persist accepted SSM command IDs, verify actual settlement and maintain the watchdog throughout uncertainty. An externally executed command or schedule outside this coordinator is not protected by the local ledger. Do not clear the preparation marker to retry. No resources or IAM changes have been applied.
 
 ## Phase 3 — publication gates
 
