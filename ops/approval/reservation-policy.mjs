@@ -5,6 +5,7 @@ export const DAILY_LIMIT_MINUTES = 120;
 export const RESERVATION_MINUTES = 20;
 export const ENABLED_PROJECTS = Object.freeze(['devflow']);
 const MINUTE = 60_000;
+export const RECONCILIATION_GRACE_MS = 2 * MINUTE;
 const REQUEST_ID = /^[a-f0-9]{32}$/;
 const day = ms => new Date(ms).toISOString().slice(0, 10);
 const validTime = n => Number.isSafeInteger(n) && n >= 0 && n <= 8_640_000_000_000_000;
@@ -26,7 +27,14 @@ export function validateLedger(records, now) {
         day(r.reservedAt) !== day(r.deadline - 1)) return false;
     const keys = Object.keys(r).sort().join(',');
     if (keys !== 'deadline,id,project,reservedAt,status' &&
-        keys !== 'deadline,id,project,reservedAt,startIntentAt,status') return false;
+        keys !== 'deadline,id,project,reservedAt,startIntentAt,status' &&
+        keys !== 'deadline,id,project,reconciledAt,reservedAt,startIntentAt,status') return false;
+    if (Object.hasOwn(r, 'reconciledAt') &&
+        (!Object.hasOwn(r, 'startIntentAt') || r.status !== 'closed' ||
+         !validTime(r.reconciledAt) || r.reconciledAt > now ||
+         r.reconciledAt < r.deadline + RECONCILIATION_GRACE_MS)) return false;
+    if (r.status === 'closed' && Object.hasOwn(r, 'startIntentAt') &&
+        !Object.hasOwn(r, 'reconciledAt')) return false;
     if (Object.hasOwn(r, 'startIntentAt')) {
       const stopAt = Math.floor(r.deadline / MINUTE) * MINUTE - 2 * MINUTE;
       if (!validTime(r.startIntentAt) || r.startIntentAt < r.reservedAt ||
@@ -78,7 +86,29 @@ export function closeDemo({ records, id, now, instanceStopped } = {}) {
   if (instanceStopped !== true) return deny('stop-not-confirmed');
   const reservation = records.find(r => r.id === id && r.status === 'reserved');
   if (!reservation) return deny('no-open-reservation');
-  // Until watchdog reconciliation exists, never release a consumed start intent.
+  // Consumed intents must use the dedicated reconciliation path.
   if (Object.hasOwn(reservation, 'startIntentAt')) return deny('start-intent-reconciliation-required');
   return { allowed: true, records: records.map(r => r.id === id ? { ...r, status: 'closed' } : r) };
+}
+
+/**
+ * Candidate recovery policy. All evidence must be supplied by a trusted
+ * observer of the same AWS target, never a visitor or an unverified flag.
+ * The grace interval is a conservative minimum, not proof of settled AWS work.
+ */
+export function reconcileDemo({ records, id, now, evidence } = {}) {
+  if (!validateLedger(records, now)) return deny('invalid-ledger');
+  const reservation = records.find(r => r.id === id && r.status === 'reserved');
+  if (!reservation || !Object.hasOwn(reservation, 'startIntentAt'))
+    return deny('no-consumed-open-intent');
+  if (now < reservation.deadline + RECONCILIATION_GRACE_MS)
+    return deny('reconciliation-too-early');
+  if (evidence?.ec2?.allowed !== true || evidence.ec2.ec2State !== 'stopped')
+    return deny('ec2-not-verified-stopped');
+  if (evidence.startSettled !== true) return deny('start-not-reconciled');
+  if (evidence.watchdogsSettled !== true) return deny('watchdogs-not-reconciled');
+  const updated = records.map(r => r.id === id
+    ? { ...r, status: 'closed', reconciledAt: now } : r);
+  if (!validateLedger(updated, now)) return deny('invalid-reconciliation');
+  return { allowed: true, records: updated };
 }
