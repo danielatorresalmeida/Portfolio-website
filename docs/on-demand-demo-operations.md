@@ -47,7 +47,7 @@ The API still requires a trusted clock, explicit operator authorization and actu
 
 ### Offline operator CLI (candidate)
 
-[demo-manager.mjs](../ops/approval/demo-manager.mjs) exposes the local ledger through explicit commands. It runs only in the trusted operator's POSIX terminal, with a persistent canonical private directory outside the checkout. The command-line tool contains no AWS or email integration, and the website must never invoke it. Choose and initialize the storage directory once, after reviewing permissions and backups. These examples use a placeholder path and are not an instruction to create a live ledger during review.
+[demo-manager.mjs](../ops/approval/demo-manager.mjs) exposes the local ledger through explicit commands. It runs only in the trusted operator's POSIX terminal, with a persistent canonical private directory outside the checkout. The command-line tool contains no AWS write or email integration, and the website must never invoke it. A separate read-only status command is documented below. Choose and initialize the storage directory once, after reviewing permissions and backups. These examples use a placeholder path and are not an instruction to create a live ledger during review.
 
 ```sh
 node ops/approval/demo-manager.mjs --help
@@ -61,6 +61,17 @@ node ops/approval/demo-manager.mjs --store /private/canonical/path close REQUEST
 Generate one opaque ID per original approved request and retain the association privately, outside Git. Reuse that same ID on retries; new IDs for the same email are not detected as duplicates. Reserve only after operator review. A successful reserve records a time allowance, not an actual AWS start or readiness. The close confirmation is a human assertion, not an AWS check: independently confirm the correct instance is stopped first. Status reports today's UTC allowance, an outstanding reservation and whether its deadline is overdue, not live server state. No automatic release on expiry; reconcile manually. All rejected operations return a nonzero exit code. The tests use disposable local stores and a fixed test clock in child processes. No personal data, live reservations or AWS credentials are part of the repository.
 
 Before public deployment, ensure the static site publishing process excludes operational tooling where practical and never contains any private ledger, credentials or applicant data. The code itself is not a secret. The remaining live coordinator must verify AWS state, enforce an external deadline, secure the maintenance guard and handle boot failure before a start action is enabled.
+
+### Read-only AWS status adapter (candidate)
+
+[aws-status.mjs](../ops/approval/aws-status.mjs) adds the `aws-status` command to the operator CLI. It requires a trusted local AWS CLI v2 installation, authenticated named profile, and independently verified account and instance identifiers. Configure `PORTFOLIO_AWS_ACCOUNT`, `PORTFOLIO_AWS_INSTANCE` and `PORTFOLIO_AWS_PROFILE` privately in the operator environment. Do not commit credentials, profile configuration or actual identifiers. The initial region is fixed to eu-north-1. The adapter verifies the STS identity before inspecting the EC2 reservation owner, instance ID and state; it queries SSM only for a running EC2 and checks the returned node identity. SSM Online is not application readiness. Unknown responses, invalid targets, CLI errors and timeouts are rejected. The adapter uses argument arrays, no shell interpolation, no configured custom service endpoints, no disabled TLS verification and no echoed raw AWS output or error text.
+
+Use the reviewed, trusted CLI and configuration; local executable, environment and profile integrity are prerequisites. The minimum read operations are ec2:DescribeInstances and ssm:DescribeInstanceInformation, plus the STS identity call (which AWS documents as requiring no permissions). These are queries, not permission to start or stop instances, send SSM commands or edit IAM. A future least-privilege profile must be independently reviewed. A successful response is a point-in-time observation and does not guarantee current state, safe shutdown, or project readiness. The CLI's existing manual close assertion is not yet automatically bound to this query. The adapter has seven mocked regression cases and no live AWS connection has been attempted. No AWS resources or IAM permissions are created.
+
+References:
+- https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html
+- https://docs.aws.amazon.com/cli/latest/reference/ec2/describe-instances.html
+- https://docs.aws.amazon.com/cli/latest/reference/ssm/describe-instance-information.html
 
 ## Phase 3 — publication gates
 
