@@ -21,7 +21,13 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Prepare temporary combined tree (no commit or push)
-        run: node ops/rehearsal/prepare-integration.mjs
+        run: |
+          node ops/rehearsal/prepare-integration.mjs
+          # The pinned #8 follow-up only changes the pre-existing event-policy test.
+          git merge-base --is-ancestor fcbfb86d690908ed6ac51d5e7a4a7451969bb722 6cc49c40095f65f4178770603ba1e5a518a3e977
+          test "$(git diff --name-only fcbfb86d690908ed6ac51d5e7a4a7451969bb722 6cc49c40095f65f4178770603ba1e5a518a3e977)" = "tests/deploy.workflow.policy.test.js"
+          git show 6cc49c40095f65f4178770603ba1e5a518a3e977:tests/deploy.workflow.policy.test.js > tests/deploy.workflow.policy.test.js
+          git add tests/deploy.workflow.policy.test.js
       - name: Install audited locked dependencies
         run: npm ci
       - run: npm audit --audit-level=moderate
