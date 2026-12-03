@@ -96,7 +96,7 @@ Validate internal links and assets:
 npm run validate:links
 ```
 
-The GitHub Actions test workflow runs the test suite on **Node.js 18 and Node.js 20**, with additional accessibility, link validation, Selenium and visual regression checks on Node.js 20.
+The GitHub Actions test workflow runs the test suite on **Node.js 22 and Node.js 24**, with additional accessibility, full dependency auditing, link validation, Selenium and visual regression checks on Node.js 24.
 
 ## 🚀 Continuous Deployment
 
