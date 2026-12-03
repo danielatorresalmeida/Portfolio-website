@@ -110,6 +110,27 @@ The reconciliation transaction in the private ledger retains the consumed startI
 
 The observer is an injected trusted dependency for offline tests only; the true/false settlement evidence is not yet a live AWS verification. A production adapter must establish quiescence through verified operation results and a reviewed reconciliation protocol, not operator-supplied flags. No new start may proceed while any old watchdog or potentially issued start remains unresolved, including a watchdog created before an intent was recorded. No CLI recovery action is exposed yet. The grace interval is a proposed safety margin, not an AWS delivery guarantee. The current local lock cannot serialize external administrators. Live activation remains disabled pending these integration and safety checks.
 
+### Fixed AWS operations and response checks (candidate)
+
+[aws-operations.mjs](../ops/approval/aws-operations.mjs) builds scoped AWS CLI argument arrays for the approved DevFlow pilot: list the dedicated watchdog group, create the deterministic one-time stop schedule, read it back, start the bound EC2 instance, send the fixed SSM document, and query its invocation. A successful command plan explicitly sets liveStartEnabled: false. The module does not execute commands, spawn a shell, resolve credentials or expose a new CLI action.
+
+The SSM request requires a reviewed numeric document version and the SHA-256 document hash returned by AWS for that version; no caller-controlled shell parameters are accepted. The send response must match the instance, document version and opaque request ID. The invocation must match the accepted command ID, node, document and step, report Success with response code zero, and end with the exact PRIVATE_DEMO_READY line. This is evidence of a past private readiness check, not a public URL or a continuously healthy application. The EC2 start response and schedule create/readback are independently validated, but do not prove final readiness or watchdog delivery.
+
+Before connecting a live write transport:
+- Review scoped IAM roles and the existing AWS plan/quotas. Register the fixed SSM document with a reviewed version/hash only after authorization.
+- Persist the preparation intent before creating any scheduler resource. The current consumed-start intent is recorded after watchdog verification, so there is an unresolved crash window if schedule creation succeeds before that intent is recorded. Do not execute the generated write commands directly or enable automatic closure while a possible watchdog exists.
+- Reconcile all prior schedules and potentially in-flight calls, use one trusted coordinator, disable implicit retries on non-idempotent/ambiguous writes, and persist the accepted command identifier before treating a start as complete. Verify EC2 and SSM status within the reservation deadline.
+- Test the independent shutdown and full private pilot with explicit operator approval before public exposure. The existing maintenance guard must be enforced inside the host controller lock.
+
+Six new mocked tests cover the command allowlist, pinned document, expected schedule and instance identity, accepted command correlation and exact readiness marker. They perform no AWS API calls.
+
+AWS references:
+- https://docs.aws.amazon.com/cli/latest/reference/scheduler/create-schedule.html
+- https://docs.aws.amazon.com/cli/latest/reference/scheduler/get-schedule.html
+- https://docs.aws.amazon.com/cli/latest/reference/ec2/start-instances.html
+- https://docs.aws.amazon.com/cli/latest/reference/ssm/send-command.html
+- https://docs.aws.amazon.com/cli/latest/reference/ssm/get-command-invocation.html
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
