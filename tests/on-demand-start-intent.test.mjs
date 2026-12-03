@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { initializeStore, reserveInStore, statusInStore, closeVerifiedInStore, recordStartIntentInStore } from '../ops/approval/private-ledger.mjs';
+import { initializeStore, reserveInStore, statusInStore, closeVerifiedInStore, recordStartIntentInStore, reconcileStartInStore } from '../ops/approval/private-ledger.mjs';
 
 const exec = promisify(execFile);
 const now = Date.UTC(2026, 11, 3, 10);
@@ -74,5 +74,62 @@ describe.skipIf(process.platform === 'win32')('durable single-use start intent',
     expect(results.filter(x => x.allowed)).toHaveLength(1);
     expect(['store-locked', 'start-intent-already-recorded']).toContain(results.find(x => !x.allowed).reason);
     expect(status().openReservation.startIntentAt).toBe(now);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('consumed intent reconciliation', () => {
+  const recoverAt = now + 22 * minute;
+  const evidence = { ec2: stopped(), startSettled: true, watchdogsSettled: true };
+  const recover = (opts = {}, dependencies = {}) =>
+    reconcileStartInStore(dir, { id, target, ...opts }, {
+      clock: () => recoverAt, observe: () => evidence, ...dependencies,
+    });
+
+  it('requires a consumed intent and an explicitly configured observer', () => {
+    expect(recover().reason).toBe('no-consumed-open-intent');
+    expect(claim().allowed).toBe(true);
+    expect(reconcileStartInStore(dir, { id, target }).reason).toBe('reconciliation-observer-not-configured');
+  });
+  it('rejects premature reconciliation without invoking the observer', () => {
+    expect(claim().allowed).toBe(true);
+    let queried = false;
+    expect(recover({}, { clock: () => recoverAt - 1, observe: () => { queried = true; return evidence; } }).reason).toBe('reconciliation-too-early');
+    expect(queried).toBe(false);
+  });
+  it('preserves the consumed intent when observations fail or work remains unresolved', () => {
+    expect(claim().allowed).toBe(true);
+    for (const [observation, reason] of [
+      [{ ...evidence, ec2: { allowed: true, ec2State: 'running' } }, 'ec2-not-verified-stopped'],
+      [{ ...evidence, ec2: { allowed: false } }, 'ec2-not-verified-stopped'],
+      [{ ...evidence, startSettled: false }, 'start-not-reconciled'],
+      [{ ...evidence, watchdogsSettled: false }, 'watchdogs-not-reconciled'],
+    ]) expect(recover({}, { observe: () => observation }).reason).toBe(reason);
+    expect(recover({}, { observe: () => { throw Error('unavailable'); } }).reason).toBe('reconciliation-observation-failed');
+    expect(recover({ target: { ...target, instance: 'i-00000000000000000' } }).reason).toBe('aws-target-mismatch');
+    let calls = 0;
+    expect(recover({}, { clock: () => calls++ === 0 ? recoverAt : recoverAt - 1 }).reason).toBe('invalid-reconciliation-clock');
+    expect(statusInStore(dir, { now: recoverAt, target }).openReservation.startIntentAt).toBe(now);
+  });
+  it('durably closes a reconciled intent without erasing its history or refunding minutes', () => {
+    expect(claim().allowed).toBe(true);
+    expect(recover()).toMatchObject({ allowed: true, reconciledAt: recoverAt, liveStartEnabled: false });
+    expect(recover().reason).toBe('no-consumed-open-intent');
+    const data = JSON.parse(fs.readFileSync(path.join(dir, 'reservations.json'), 'utf8'));
+    expect(data.records[0]).toMatchObject({ id, status: 'closed', startIntentAt: now, reconciledAt: recoverAt });
+    expect(statusInStore(dir, { now: recoverAt, target })).toMatchObject({ remainingMinutes: 100, openReservation: null });
+    expect(reserveInStore(dir, { id, target, project: 'devflow', now: recoverAt }).reason).toBe('duplicate-request');
+    expect(reserveInStore(dir, { id: 'b'.repeat(32), target, project: 'devflow', now: recoverAt }).remainingMinutes).toBe(80);
+  });
+  it('serializes competing reconciliation processes', async () => {
+    expect(claim().allowed).toBe(true);
+    const script = `import { reconcileStartInStore } from ${JSON.stringify(moduleUrl)};
+      console.log(JSON.stringify(reconcileStartInStore(process.argv[1], JSON.parse(process.argv[2]), {
+        clock: () => ${recoverAt},
+        observe: () => ({ ec2: { allowed: true, ec2State: 'stopped' }, startSettled: true, watchdogsSettled: true }),
+      })));`;
+    const run = async () => JSON.parse((await exec(process.execPath, ['--input-type=module', '-e', script, dir, JSON.stringify({ id, target })])).stdout);
+    const results = await Promise.all([run(), run()]);
+    expect(results.filter(x => x.allowed)).toHaveLength(1);
+    expect(['store-locked', 'no-consumed-open-intent']).toContain(results.find(x => !x.allowed).reason);
   });
 });
