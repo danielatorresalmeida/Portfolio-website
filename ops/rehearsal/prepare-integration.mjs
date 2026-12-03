@@ -29,7 +29,7 @@ function write(file,content){fs.writeFileSync(file,content);git('add','--',file)
 const workflow='.github/workflows/test.yml';
 let combined=git('show',right+':'+workflow)+'\n';
 combined=replaceOnce(combined,'      - name: Audit production dependencies',`      - name: Validate staged GitHub Pages website
-        if: ${{ matrix.node-version == '24' }}
+        if: \${{ matrix.node-version == '24' }}
         run: node scripts/stage-public-site.mjs "$RUNNER_TEMP/portfolio-public-test" "\${GITHUB_SHA::8}"
 
       - name: Audit production dependencies`);
@@ -49,12 +49,12 @@ for(const file of runtime){assert.ok(fs.statSync(file).isFile());git('ls-files',
 const stage='scripts/stage-public-site.mjs';
 let staging=fs.readFileSync(stage,'utf8');
 staging=replaceOnce(staging,"  '.nojekyll', 'robots.txt', 'sitemap.xml', 'favicon.ico', 'manifest.webmanifest']);",
-  "  '.nojekyll', 'robots.txt', 'sitemap.xml', 'favicon.ico', 'manifest.webmanifest',\n  "+runtime.map(JSON.stringify).join(', ')+"]);");
-staging=replaceOnce(staging,"'projects/opus/index.html', 'style.css', 'script.js'])","'projects/opus/index.html', 'style.css', 'script.js', "+runtime.map(JSON.stringify).join(', ')+"])");
+  "  '.nojekyll', 'robots.txt', 'sitemap.xml', 'favicon.ico', 'manifest.webmanifest',\n  "+runtime.map(file=>JSON.stringify(file)).join(', ')+"]);");
+staging=replaceOnce(staging,"'projects/opus/index.html', 'style.css', 'script.js'])","'projects/opus/index.html', 'style.css', 'script.js', "+runtime.map(file=>JSON.stringify(file)).join(', ')+"])");
 write(stage,staging);
 const fixtures='tests/public-site-staging.test.mjs';
 let tests=fs.readFileSync(fixtures,'utf8');
-tests=replaceOnce(tests,"'projects/opus/index.html', 'style.css', 'script.js'];","'projects/opus/index.html', 'style.css', 'script.js', "+runtime.map(JSON.stringify).join(', ')+"];");
+tests=replaceOnce(tests,"'projects/opus/index.html', 'style.css', 'script.js'];","'projects/opus/index.html', 'style.css', 'script.js', "+runtime.map(file=>JSON.stringify(file)).join(', ')+"];");
 tests=replaceOnce(tests,"'assets/private/key.json', 'assets/../index.html', '/index.html', 'assets/credentials.json']","'assets/private/key.json', 'assets/../index.html', '/index.html', 'assets/credentials.json', 'immersive/unreviewed.mjs', 'journey/private.json', 'resume/data/private.json']");
 write(fixtures,tests);
 console.log('Prepared temporary combined tree with exact runtime allowlist. No commit/push performed.');
