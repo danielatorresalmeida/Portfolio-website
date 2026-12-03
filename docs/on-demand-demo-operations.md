@@ -98,6 +98,12 @@ References:
 - https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html
 - https://docs.aws.amazon.com/scheduler/latest/UserGuide/troubleshooting.html
 
+### Single-use start intent (candidate)
+
+The private ledger now records an optional startIntentAt timestamp on an approved reservation under its exclusive local transaction. The new recordStartIntentInStore operation requires a trusted observer and verifies the stopped instance, matching watchdog and reconciliation of prior schedules. It checks the clock again after observation and commits the intent durably before returning. A repeated request is rejected before observation, including from competing local processes. The reservation retains its full charge. Existing version 2 records without the new field remain readable; older software rejects records with the new field rather than ignoring an already-consumed intent.
+
+There is deliberately no live observer, CLI start command, AWS write adapter or start permission in this change. A successful candidate intent explicitly returns liveStartEnabled: false. Once an intent is consumed, closure is blocked even if EC2 is observed stopped: a possible watchdog or in-flight start must be reconciled before the request can safely be closed. The next integration must implement that recovery path, keep the watchdog active until safe reconciliation, and serialize the actual single start attempt. Never delete or reset a consumed intent to retry a potentially issued start. A local lock does not serialize independent AWS administrators or prevent a trusted filesystem owner from tampering with records. Tests use disposable stores, simulated observations and competing child processes. No actual schedule, EC2 start or IAM change is made.
+
 ## Phase 3 — publication gates
 
 - Version the exact installed host scripts and systemd units after verifying them on the host; do not commit secrets, account identifiers or request records.
