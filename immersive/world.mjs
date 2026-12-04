@@ -806,6 +806,7 @@ function changeWeather(kind) {
     if (currentWeather === kind) return;
     currentWeather = kind;
     world?.refreshWeather();
+    weatherAudio.weatherChanged();
 }
 function syncWeatherLocation() {
     if (weatherMode.value !== 'real' || !solarLocation) {
@@ -872,12 +873,18 @@ const weatherAudio = (() => {
     const viewport = $('viewport');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const Audio = window.AudioContext || window.webkitAudioContext;
-    let context, master, wind, rain, thunderBuffer, timer = 0;
-    let enabled = false, duckUntil = 0, lastThunder = 0, lastKind = '';
-    let thunder = null, pendingThunder = 0, active = false;
+    let context, master, wind, rain, thunderBuffer, thunderBus, timer = 0;
+    let enabled = false, duckUntil = 0, active = false;
+    const pendingThunders = new Set();
+    const thunderVoices = new Set();
+    let stormTimer = null;
+    let boltTimer = null;
+    let stormBolt = null;
+    const soundSpeed = 343; // m/s, approximate at 20 C
+    const randomBetween = (min, max) => min + Math.random() * (max - min);
     const profiles = {
-        clear: [.055, 0], partly: [.09, 0], cloudy: [.14, 0],
-        fog: [.035, 0], snow: [.07, 0], rain: [.13, .30], storm: [.35, .50]
+        clear: [.025, 0], partly: [.035, 0], cloudy: [.055, 0],
+        fog: [.015, 0], snow: [.025, 0], rain: [.035, .045], storm: [.075, .085]
     };
     try {
         const saved = localStorage.getItem('portfolio-ambient-volume');
@@ -907,75 +914,355 @@ const weatherAudio = (() => {
         master.connect(context.destination);
         const loop = noise(9);
         wind = layer(loop, 'lowpass', 470);
-        rain = layer(noise(11), 'highpass', 1200);
-        thunderBuffer = noise(5);
+        rain = layer(noise(11), 'bandpass', 1600);
+        // Balanced environmental audio
+
+        thunderBuffer = noise(7);
+        // Limit overlapping thunder peaks without affecting rain or piano.
+        thunderBus = context.createDynamicsCompressor();
+        thunderBus.threshold.value = -16;
+        thunderBus.knee.value = 12;
+        thunderBus.ratio.value = 5;
+        thunderBus.attack.value = 0.008;
+        thunderBus.release.value = 0.35;
+        thunderBus.connect(master);
+
+        const thunderData =
+            thunderBuffer.getChannelData(0);
+
+        let lowNoise = 0;
+
+        for (let i = 0; i < thunderData.length; i++) {
+            const sample = thunderData[i];
+
+            lowNoise =
+                0.985 * lowNoise + 0.015 * sample;
+
+            thunderData[i] = Math.max(
+                -1,
+                Math.min(
+                    1,
+                    lowNoise * 7 + sample * 0.18
+                )
+            );
+        }
     }
     function target(param, value, speed = .25) {
         param.cancelScheduledValues(context.currentTime);
         param.setTargetAtTime(value, context.currentTime, speed);
     }
-    function stopThunder() {
-        clearTimeout(pendingThunder); pendingThunder = 0;
-        if (thunder) {
-            try { thunder.stop(); } catch {}
-            thunder = null;
-        }
+    // Distance-based storm: each visual strike owns its own delayed sound.
+    function stormVisible() {
+        return currentWeather === 'storm' && !!world &&
+            !document.hidden && !experience.hidden;
     }
-    function rumble() {
-        if (!active || context.state !== 'running' || currentWeather !== 'storm') return;
-        stopThunder();
+
+    function stopThunder() {
+        for (const id of pendingThunders) clearTimeout(id);
+        pendingThunders.clear();
+        for (const source of thunderVoices) {
+            try { source.stop(); } catch {}
+        }
+        thunderVoices.clear();
+    }
+
+    function rumble(strike) {
+        if (!enabled || !active || !stormVisible() ||
+            !context || context.state !== 'running' || Number(volume.value) === 0) return;
+
+        const { distance, pan } = strike;
+        const near = 1 - (distance - 250) / 4750;
+        const t = context.currentTime;
+        const duration = 4.1 + (1 - near) * 2.4;
+        const attack = 0.10 + (1 - near) * 0.40;
+        const peak = 0.16 + near * 0.69;
         const source = context.createBufferSource();
         const filter = context.createBiquadFilter();
         const gain = context.createGain();
-        const t = context.currentTime;
+        const panner = typeof context.createStereoPanner === 'function'
+            ? context.createStereoPanner() : null;
+
         source.buffer = thunderBuffer;
-        filter.type = 'lowpass'; filter.frequency.value = 145;
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(.48, t + .45);
-        gain.gain.exponentialRampToValueAtTime(.001, t + 4.8);
-        source.connect(filter).connect(gain).connect(master);
-        thunder = source;
-        source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); if (thunder === source) thunder = null; };
-        source.start(t); source.stop(t + 4.95);
-        lastThunder = Date.now();
+        filter.type = 'lowpass';
+        filter.Q.value = 0.7;
+        filter.frequency.setValueAtTime(420 + near * 1150, t);
+        filter.frequency.exponentialRampToValueAtTime(150 + near * 190, t + duration);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(peak, t + attack);
+        gain.gain.linearRampToValueAtTime(peak * 0.36, t + attack + 0.42);
+        gain.gain.linearRampToValueAtTime(peak * 0.63, t + attack + 0.85);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        source.connect(filter).connect(gain);
+        if (panner) {
+            panner.pan.value = pan;
+            gain.connect(panner).connect(thunderBus);
+        } else {
+            gain.connect(thunderBus);
+        }
+        thunderVoices.add(source);
+        source.onended = () => {
+            thunderVoices.delete(source);
+            source.disconnect();
+            filter.disconnect();
+            gain.disconnect();
+            panner?.disconnect();
+        };
+        source.start(t);
+        source.stop(t + duration + 0.02);
     }
+
+    function clearBolt() {
+        if (boltTimer !== null) clearTimeout(boltTimer);
+        boltTimer = null;
+        stormBolt?.remove();
+        stormBolt = null;
+    }
+
+    function showBolt(strike) {
+        clearBolt();
+        if (reduced.matches) return;
+
+        const bolt = document.createElement('div');
+        bolt.className = 'storm-lightning';
+        bolt.setAttribute('aria-hidden', 'true');
+        bolt.style.left = `${strike.x}%`;
+        bolt.style.top = `${strike.y}%`;
+        bolt.style.width = `${8 + strike.near * 13}%`;
+        bolt.style.height = `${17 + strike.near * 21}%`;
+        bolt.style.setProperty('--bolt-rotation', `${strike.rotation}deg`);
+        bolt.style.setProperty('--bolt-mirror', String(strike.mirror));
+        bolt.style.setProperty('--bolt-opacity', String(0.32 + strike.near * 0.58));
+        bolt.style.setProperty('--bolt-glow', `${2 + strike.near * 6}px`);
+        viewport.append(bolt);
+        stormBolt = bolt;
+        boltTimer = setTimeout(clearBolt, 900);
+    }
+
+    function strikeStorm() {
+        stormTimer = null;
+        if (!stormVisible()) return;
+
+        const distance = randomBetween(250, 5000);
+        const x = randomBetween(14, 86);
+        const strike = {
+            distance, x,
+            near: 1 - (distance - 250) / 4750,
+            y: randomBetween(5, 23),
+            rotation: randomBetween(-15, 15),
+            mirror: Math.random() < 0.5 ? -1 : 1,
+            pan: (x - 50) / 50
+        };
+        showBolt(strike);
+
+        // Muting affects sound only. Multiple pending strikes never cancel each other.
+        if (enabled && active && context?.state === 'running') {
+            const id = setTimeout(() => {
+                pendingThunders.delete(id);
+                rumble(strike);
+            }, distance / soundSpeed * 1000);
+            pendingThunders.add(id);
+        }
+        stormTimer = setTimeout(strikeStorm, randomBetween(5000, 13000));
+    }
+
+    function syncStorm() {
+        if (stormVisible()) {
+            if (stormTimer === null) {
+                stormTimer = setTimeout(strikeStorm, randomBetween(900, 2600));
+            }
+        } else {
+            if (stormTimer !== null) clearTimeout(stormTimer);
+            stormTimer = null;
+            clearBolt();
+            stopThunder();
+        }
+    }
+
+    // Procedural wildlife ambience
+
+    const wildlifeVoices = new Set();
+
+    let wildlifeKind = '';
+    let nextWildlife = 0;
+
+    function stopWildlife() {
+        for (const voice of wildlifeVoices) {
+            try { voice.stop(); } catch {}
+        }
+
+        wildlifeKind = '';
+        nextWildlife = 0;
+    }
+
+    function wildlifeTone(
+        frequency, endFrequency, delay,
+        duration, amplitude, type
+    ) {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        const start = context.currentTime + delay;
+        const end = start + duration;
+
+        oscillator.type = type;
+
+        oscillator.frequency.setValueAtTime(
+            frequency, start
+        );
+
+        oscillator.frequency.exponentialRampToValueAtTime(
+            endFrequency, end
+        );
+
+        gain.gain.setValueAtTime(0.0001, start);
+
+        gain.gain.exponentialRampToValueAtTime(
+            amplitude, start + duration * 0.22
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.0001, end
+        );
+
+        oscillator.connect(gain).connect(master);
+
+        wildlifeVoices.add(oscillator);
+
+        oscillator.onended = () => {
+            wildlifeVoices.delete(oscillator);
+            oscillator.disconnect();
+            gain.disconnect();
+        };
+
+        oscillator.start(start);
+        oscillator.stop(end + 0.01);
+    }
+
+    function birdSong() {
+        const notes = 2 + Math.floor(Math.random() * 3);
+        const pitch = 1700 + Math.random() * 900;
+
+        for (let i = 0; i < notes; i++) {
+            wildlifeTone(
+                pitch + Math.random() * 400,
+                pitch * (1.25 + Math.random() * 0.30),
+                i * 0.17,
+                0.08 + Math.random() * 0.06,
+                0.022,
+                'sine'
+            );
+        }
+    }
+
+    function cricketSong() {
+        const pitch = 3700 + Math.random() * 350;
+
+        for (let i = 0; i < 5; i++) {
+            wildlifeTone(
+                pitch,
+                pitch * 0.98,
+                i * 0.09,
+                0.055,
+                0.008,
+                'triangle'
+            );
+        }
+    }
+
+    function mixWildlife(kind) {
+        const allowed = [
+            'clear', 'partly', 'cloudy'
+        ].includes(kind);
+
+        if (!allowed) {
+            if (wildlifeKind) stopWildlife();
+            return;
+        }
+
+        const [hours, minutes] =
+            environmentTime.value.split(':').map(Number);
+
+        const minute = hours * 60 + minutes;
+
+        if (!Number.isFinite(minute)) return;
+
+        const solar = solarWindow(
+            new Date(), solarLocation
+        );
+
+        const phase = solarPhase(minute, solar);
+
+        const species = phase.actualDay
+            ? 'bird'
+            : 'cricket';
+
+        const key = species + ':' + kind;
+
+        if (key !== wildlifeKind) {
+            stopWildlife();
+            wildlifeKind = key;
+            nextWildlife = Date.now() + 1200;
+        }
+
+        if (Date.now() < nextWildlife) return;
+
+        const factor =
+            kind === 'cloudy' ? 2.8 :
+            kind === 'partly' ? 1.6 : 1;
+
+        if (Date.now() < duckUntil) return;
+
+        if (Number(volume.value) > 0) {
+            if (species === 'bird') {
+                birdSong();
+            } else {
+                cricketSong();
+            }
+        }
+
+        const interval =
+            species === 'bird'
+                ? 3000 + Math.random() * 6500
+                : 4500 + Math.random() * 8500;
+
+        const dawn =
+            phase.actualDay && phase.progress < 0.15;
+
+        const dusk =
+            phase.actualDay && phase.progress > 0.85;
+
+        nextWildlife = Date.now()
+            + interval * factor
+            * (dawn ? 0.65 : dusk ? 1.25 : 1);
+    }
+
     function mix() {
         if (!active || !context || context.state !== 'running') return;
         const kind = currentWeather;
         const [w, r] = profiles[kind] || profiles.clear;
-        if (kind !== lastKind) {
-            stopThunder(); lastKind = kind; lastThunder = Date.now();
-        }
-        target(wind.gain, w); target(rain.gain, r);
-        target(master.gain, Number(volume.value) / 100 * .65 * (Date.now() < duckUntil ? .25 : 1));
-        // Fallback when animations are suppressed or started before audio was enabled.
-        if (kind === 'storm' && !pendingThunder && Date.now() - lastThunder > 18000) rumble();
+        target(wind.gain, w); target(rain.gain, r); mixWildlife(kind);
+        target(master.gain, Math.pow(Number(volume.value) / 100, 1.15) * .65 * (Date.now() < duckUntil ? .25 : 1));
     }
     function sync() {
-        const shouldPlay = enabled && !document.hidden && !experience.hidden;
+        syncStorm();
+        const shouldPlay = enabled && !!world && !document.hidden && !experience.hidden;
         if (shouldPlay === active) return;
         active = shouldPlay;
         clearInterval(timer); timer = 0;
         if (!context) return;
         if (active) {
             context.resume().then(() => { if (active) mix(); }).catch(() => {});
-            lastThunder = Date.now();
             timer = setInterval(mix, 250);
         } else {
             stopThunder();
-            master.gain.cancelScheduledValues(context.currentTime);
+            stopWildlife(); master.gain.cancelScheduledValues(context.currentTime);
             master.gain.setValueAtTime(0, context.currentTime);
             context.suspend().catch(() => {});
         }
     }
-    function lightning(event) {
-        if (!active || reduced.matches || event.animationName !== 'portfolio-lightning' || currentWeather !== 'storm') return;
-        clearTimeout(pendingThunder);
-        // CSS lightning peaks 2.1s after the cycle begins; thunder follows.
-        pendingThunder = setTimeout(() => { pendingThunder = 0; rumble(); }, 2900);
-    }
-    viewport.addEventListener('animationstart', lightning);
-    viewport.addEventListener('animationiteration', lightning);
+    reduced.addEventListener('change', () => {
+        if (reduced.matches) clearBolt();
+    });
     new MutationObserver(sync).observe(experience, { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', sync);
     volume.addEventListener('input', () => {
@@ -1001,7 +1288,10 @@ const weatherAudio = (() => {
             solarLabel(status, 'Audio unavailable', 'Audio indisponivel');
         } finally { toggle.disabled = false; }
     });
-    return { duck() { if (active) { duckUntil = Date.now() + 1200; mix(); } } };
+    return {
+        weatherChanged() { syncStorm(); mix(); },
+        duck() { if (active) { duckUntil = Date.now() + 1200; mix(); } }
+    };
 })();
 function createWorld(T) {
     const mount = $('viewport'), renderer = new T.WebGLRenderer({ antialias: true });
@@ -1296,6 +1586,72 @@ function createWorld(T) {
         0xd5dfe0, 20, 52
     );
 
+    // Continuous solar twilight
+    function twilightState() {
+        const solar = atmosphereSolar;
+        if (solar.duration === 0) return { daylight: 0, warmth: 0, blue: 0, body: 1 };
+        if (solar.duration === 1440) return { daylight: 1, warmth: 0, blue: 0, body: 1 };
+        const elapsed = normalizeMinute(atmosphereMinute - solar.rise);
+        const day = elapsed < solar.duration;
+        const distance = day
+            ? Math.min(elapsed, solar.duration - elapsed)
+            : -Math.min(elapsed - solar.duration, 1440 - elapsed);
+        const smooth = (value, min, max) => {
+            const x = T.MathUtils.clamp((value - min) / (max - min), 0, 1);
+            return x * x * (3 - 2 * x);
+        };
+        return {
+            daylight: smooth(distance, -40, 60),
+            warmth: smooth(distance, -15, 12) * (1 - smooth(distance, 12, 65)),
+            blue: smooth(distance, -55, -22) * (1 - smooth(distance, -22, 8)),
+            body: smooth(Math.abs(distance), 0, 12)
+        };
+    }
+
+    function solarColor(a, b, weight) {
+        return new T.Color(a).lerp(new T.Color(b), weight);
+    }
+
+    function twilightSky(kind, state) {
+        const pairs = {
+            clear: ['#0d192b','#253e55','#a8c9dd','#f0eadc'],
+            partly: ['#0d192b','#253e55','#a8c9dd','#f0eadc'],
+            cloudy: ['#243347','#53616d','#a7b3bd','#e0e3de'],
+            rain: ['#182638','#45576b','#8495a4','#c7d0d5'],
+            storm: ['#080e1a','#263044','#26354d','#657384'],
+            fog: ['#435463','#667581','#d0dbde','#e0e7e7'],
+            snow: ['#243347','#53616d','#a7b3bd','#e0e3de']
+        };
+        const p = pairs[kind] || pairs.clear;
+        const strength = {clear:1, partly:.85, cloudy:.3, rain:.17, storm:.05, fog:.14, snow:.30}[kind] ?? 0;
+        const top = solarColor(p[0], p[2], state.daylight)
+            .lerp(new T.Color(0x465b91), state.blue * strength * .7)
+            .lerp(new T.Color(0x8e789a), state.warmth * strength * .55);
+        const bottom = solarColor(p[1], p[3], state.daylight)
+            .lerp(new T.Color(0x8d91ba), state.blue * strength * .55)
+            .lerp(new T.Color(0xf5ab79), state.warmth * strength * .85);
+        return ['#' + top.getHexString(), '#' + bottom.getHexString()];
+    }
+
+    function applyTwilightLighting(state) {
+        const d = state.daylight;
+        const w = state.warmth;
+        sun.intensity = T.MathUtils.lerp(.95, 2.5, d) * (1 - .55 * (1 - state.body));
+        sun.color.copy(solarColor(0xb9cfff, 0xffe9c8, d)).lerp(new T.Color(0xffa65e), w * .85);
+        ambient.intensity = T.MathUtils.lerp(1.15, 1.8, d);
+        ambient.color.copy(solarColor(0x91abd8, 0xfff8e8, d)).lerp(new T.Color(0xf6c0a3), w * .45);
+        ambient.groundColor.copy(solarColor(0x344653, 0x83978a, d));
+        artificialLight.intensity = .18 * (1 - d);
+    }
+
+    function applyTwilightDecorations(state, intensity) {
+        const strength = 1.4 * (1 - state.daylight);
+        lampGlass.color.copy(solarColor(0xe0ddce, 0xffdeb0, 1 - state.daylight));
+        lampGlass.emissiveIntensity = strength * intensity;
+        glowMaterial.opacity = Math.min(1, strength * .5 * intensity);
+        pathGlows.visible = glowMaterial.opacity > .005;
+    }
+
     function updateWeatherVisuals(actualDay, visualDay) {
         const kind = currentWeather;
 
@@ -1309,6 +1665,9 @@ function createWorld(T) {
             scene.fog = null;
         }
         const [direct, fill, visibility, clouds] = weatherProfiles[kind];
+        if (kind === 'fog' && atmosphereMode === 'auto') {
+            atmosphericFog.color.copy(solarColor(0x536575, 0xd5dfe0, twilightState().daylight));
+        }
         sun.intensity *= direct;
         ambient.intensity *= fill;
         celestialMaterial.transparent = visibility < 1;
@@ -1317,8 +1676,8 @@ function createWorld(T) {
         nightStars.visible = nightStars.visible && (kind === 'clear' || kind === 'partly');
         starMaterial.opacity = kind === 'partly' ? .35 : .75;
         mount.dataset.weather = kind;
-        updateWindVisuals(kind); updateWetSurfaces(kind, actualDay, visualDay);
-        const key = `${kind}:${actualDay}:${visualDay}`;
+        updateWindVisuals(kind); updateWetSurfaces(kind, actualDay, visualDay); updateRainRipples(kind, actualDay, visualDay); updateSnowCover(kind);
+        const solarKey = atmosphereMode === "auto" ? Object.values(twilightState()).slice(0, 3).map(n => n.toFixed(2)).join(":") : "fixed"; const key = `${kind}:${actualDay}:${visualDay}:${solarKey}`;
         if (key === lastSky) return;
         lastSky = key;
         const palette = visualDay
@@ -1329,8 +1688,8 @@ function createWorld(T) {
             : visualDay ? (severe ? (kind === 'storm' ? ['#26354d','#657384'] : ['#8495a4','#c7d0d5']) : ['#a7b3bd','#e0e3de'])
             : (severe ? (kind === 'storm' ? ['#080e1a','#263044'] : ['#182638','#45576b']) : ['#243347','#53616d']);
         const gradient = skyCtx.createLinearGradient(0,0,0,512);
-        gradient.addColorStop(0,colors[0]);
-        gradient.addColorStop(1,colors[1]);
+        const solarColors = atmosphereMode === "auto" ? twilightSky(kind, twilightState()) : colors; gradient.addColorStop(0,solarColors[0]);
+        gradient.addColorStop(1,solarColors[1]);
         skyCtx.fillStyle = gradient;
         skyCtx.fillRect(0,0,1024,512);
         cloudCtx.clearRect(0,0,1024,512);
@@ -1343,7 +1702,18 @@ function createWorld(T) {
             cloudCtx.translate(x+shift,y);
             cloudCtx.scale(1.9,.55);
             const cloud = cloudCtx.createRadialGradient(0,0,8,0,0,105);
-            cloud.addColorStop(0, visualDay ? (severe ? (kind === 'storm' ? 'rgba(24,33,49,.85)' : 'rgba(105,119,132,.42)') : 'rgba(255,255,255,.84)') : 'rgba(117,137,160,.38)');
+            const cloudDay = severe ? (kind === 'storm' ? 'rgba(24,33,49,.85)' : 'rgba(105,119,132,.42)') : 'rgba(255,255,255,.84)';
+            let cloudTint = visualDay ? cloudDay : 'rgba(117,137,160,.38)';
+            if (atmosphereMode === 'auto') {
+                const state = twilightState();
+                const dayColor = severe ? (kind === 'storm' ? 0x182131 : 0x697784) : 0xffffff;
+                const c = solarColor(0x7589a0, dayColor, state.daylight);
+                if (!severe) c.lerp(new T.Color(0xffc7aa), state.warmth * .55);
+                const rgb = c.getHex();
+                const alpha = T.MathUtils.lerp(.38, kind === 'rain' ? .42 : .84, state.daylight);
+                cloudTint = `rgba(${rgb >> 16},${(rgb >> 8) & 255},${rgb & 255},${alpha})`;
+            }
+            cloud.addColorStop(0, cloudTint);
             cloud.addColorStop(1,'rgba(125,145,165,0)');
             cloudCtx.fillStyle = cloud;
             cloudCtx.fillRect(-105,-105,210,210);
@@ -1659,6 +2029,408 @@ function createWorld(T) {
     puddles.visible = false;
     wetReflections.visible = false;
 
+        // Gradual snow accumulation
+
+    const snowCover = new T.Group();
+    scene.add(snowCover);
+
+    const snowMaterial = track(
+        new T.MeshStandardMaterial({
+            color: 0xf2f5f4,
+            roughness: 0.96,
+            metalness: 0,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false
+        })
+    );
+
+    const snowMeshes = [];
+
+    function snowLayer(geometry, x, y, z) {
+        const layer = new T.Mesh(
+            geometry, snowMaterial
+        );
+
+        layer.position.set(x, y, z);
+
+        layer.castShadow = false;
+        layer.receiveShadow = true;
+
+        snowCover.add(layer);
+        snowMeshes.push(layer);
+
+        return layer;
+    }
+
+    // Snow along the outer architectural foundation
+    const outerSnowGeometry = track(
+        new T.RingGeometry(
+            9.40, 10.48, 128
+        )
+    );
+
+    outerSnowGeometry.rotateX(-Math.PI / 2);
+
+    snowLayer(
+        outerSnowGeometry,
+        0, -0.014, 0
+    );
+
+    // Shared snow geometry for chapter borders
+    const platformSnowGeometry = track(
+        new T.RingGeometry(
+            1.98, 2.28, 64
+        )
+    );
+
+    platformSnowGeometry.rotateX(-Math.PI / 2);
+
+    // Snow strips at the edges of radial paths
+    const pathSnowGeometry = track(
+        new T.PlaneGeometry(
+            0.14, 2.20
+        )
+    );
+
+    pathSnowGeometry.rotateX(-Math.PI / 2);
+
+    for (let i = 0; i < chapters.length; i++) {
+
+        const a =
+            i / chapters.length * Math.PI * 2
+            - Math.PI / 2;
+
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+
+        snowLayer(
+            platformSnowGeometry,
+            dx * 7.15,
+            0.219,
+            dz * 7.15
+        );
+
+        for (const side of [-1, 1]) {
+
+            const strip = snowLayer(
+                pathSnowGeometry,
+                dx * 3.55 - dz * 0.27 * side,
+                0.096,
+                dz * 3.55 + dx * 0.27 * side
+            );
+
+            strip.rotation.y = Math.atan2(dx, dz);
+        }
+    }
+
+    // Small irregular snow patches
+    const snowPatchGeometry = track(
+        new T.CircleGeometry(1, 24)
+    );
+
+    snowPatchGeometry.rotateX(-Math.PI / 2);
+
+    for (let i = 0; i < 28; i++) {
+
+        const a = i * 2.39996323;
+        const distance = 9.65 + Math.sin(i * 3.7) * 0.26;
+
+        const patch = snowLayer(
+            snowPatchGeometry,
+            Math.cos(a) * distance,
+            -0.011,
+            Math.sin(a) * distance
+        );
+
+        patch.rotation.y = a;
+
+        patch.scale.set(
+            0.26 + (i % 4) * 0.08,
+            1,
+            0.15 + (i % 3) * 0.09
+        );
+    }
+
+    snowCover.visible = false;
+
+    let snowAmount = 0;
+    let snowTarget = 0;
+    let snowTimer = null;
+    let lastSnowTick = 0;
+
+    function renderSnowCover() {
+
+        snowMaterial.opacity =
+            snowAmount * 0.97;
+
+        snowCover.visible =
+            snowAmount > 0.005;
+
+        schedule();
+    }
+
+    function stopSnowTimer() {
+
+        if (snowTimer !== null) {
+            clearInterval(snowTimer);
+            snowTimer = null;
+        }
+    }
+
+    function advanceSnow() {
+
+        const now = performance.now();
+
+        const dt = Math.min(
+            0.2,
+            (now - lastSnowTick) / 1000
+        );
+
+        lastSnowTick = now;
+
+        if (document.hidden) return;
+
+        if (reduced.matches) {
+            snowAmount = snowTarget;
+        } else {
+
+            const duration =
+                snowTarget > snowAmount
+                    ? 8
+                    : 12;
+
+            const step = dt / duration;
+
+            snowAmount += Math.sign(
+                snowTarget - snowAmount
+            ) * Math.min(
+                step,
+                Math.abs(snowTarget - snowAmount)
+            );
+        }
+
+        if (Math.abs(snowAmount - snowTarget) < 0.001) {
+
+            snowAmount = snowTarget;
+            stopSnowTimer();
+        }
+
+        renderSnowCover();
+    }
+
+    function updateSnowCover(kind) {
+
+        // Immediate snow removal when weather changes
+        if (kind !== 'snow') {
+            stopSnowTimer();
+
+            snowTarget = 0;
+            snowAmount = 0;
+
+            renderSnowCover();
+            return;
+        }
+
+
+        const target = kind === 'snow' ? 1 : 0;
+
+        if (target === snowTarget) return;
+
+        snowTarget = target;
+
+        if (reduced.matches) {
+
+            stopSnowTimer();
+            snowAmount = snowTarget;
+            renderSnowCover();
+
+            return;
+        }
+
+        lastSnowTick = performance.now();
+
+        if (snowTimer === null) {
+            snowTimer = setInterval(
+                advanceSnow, 100
+            );
+        }
+    }
+
+        // Procedural rain ripples
+
+    const rippleGeometry = track(
+        new T.RingGeometry(0.82, 1, 32)
+    );
+
+    rippleGeometry.rotateX(-Math.PI / 2);
+
+    const rippleGroups = [];
+    const rippleMatrix = new T.Matrix4();
+
+    let rippleTimer = null;
+    let rippleKind = null;
+    let rippleStart = 0;
+
+    // Three staggered animation phases
+    for (let group = 0; group < 3; group++) {
+
+        const entries = puddleSizes.filter(
+            (_, index) => index % 3 === group
+        );
+
+        const material = track(
+            new T.MeshBasicMaterial({
+                color: 0xd8e8ed,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                toneMapped: false
+            })
+        );
+
+        const instances = track(
+            new T.InstancedMesh(
+                rippleGeometry,
+                material,
+                entries.length
+            )
+        );
+
+        instances.castShadow = false;
+        instances.receiveShadow = false;
+        instances.frustumCulled = false;
+        instances.renderOrder = 3;
+        instances.visible = false;
+
+        scene.add(instances);
+
+        rippleGroups.push({
+            entries,
+            material,
+            instances
+        });
+    }
+
+    function stopRainRipples() {
+
+        if (rippleTimer !== null) {
+            clearInterval(rippleTimer);
+            rippleTimer = null;
+        }
+
+        for (const group of rippleGroups) {
+            group.instances.visible = false;
+        }
+    }
+
+    function animateRainRipples() {
+
+        if (document.hidden) return;
+
+        if (reduced.matches) {
+
+            let changed = false;
+
+            for (const group of rippleGroups) {
+                if (group.instances.visible) {
+                    group.instances.visible = false;
+                    changed = true;
+                }
+            }
+
+            if (changed) schedule();
+
+            return;
+        }
+
+        const storm = rippleKind === 'storm';
+
+        const duration = storm ? 650 : 1400;
+
+        const elapsed =
+            performance.now() - rippleStart;
+
+        rippleGroups.forEach((group, index) => {
+
+            const phase = (
+                elapsed / duration + index / 3
+            ) % 1;
+
+            group.material.opacity =
+                Math.sin(Math.PI * phase)
+                * (storm ? 0.85 : 0.55);
+
+            group.instances.visible = true;
+
+            group.entries.forEach((p, i) => {
+
+                const maxRadius = Math.min(
+                    p.mesh.scale.x,
+                    p.mesh.scale.z
+                ) * 0.88;
+
+                const radius =
+                    maxRadius * (0.12 + phase * 0.88);
+
+                rippleMatrix.makeScale(
+                    radius, 1, radius
+                );
+
+                rippleMatrix.setPosition(
+                    p.mesh.position.x,
+                    p.mesh.position.y + 0.005,
+                    p.mesh.position.z
+                );
+
+                group.instances.setMatrixAt(
+                    i, rippleMatrix
+                );
+            });
+
+            group.instances.instanceMatrix
+                .needsUpdate = true;
+        });
+
+        schedule();
+    }
+
+    function updateRainRipples(
+        kind, actualDay, visualDay
+    ) {
+
+        // Stop immediately outside rainy weather
+        if (kind !== 'rain' && kind !== 'storm') {
+
+            rippleKind = null;
+
+            stopRainRipples();
+
+            return;
+        }
+
+        const warmLight = !actualDay || !visualDay;
+
+        for (const group of rippleGroups) {
+            group.material.color.setHex(
+                warmLight ? 0xe7d9bb : 0xd8e8ed
+            );
+        }
+
+        if (rippleKind === kind) return;
+
+        stopRainRipples();
+
+        rippleKind = kind;
+        rippleStart = performance.now();
+
+        animateRainRipples();
+
+        rippleTimer = setInterval(
+            animateRainRipples, 80
+        );
+    }
+
     function updateWetSurfaces(
         kind, actualDay, visualDay
     ) {
@@ -1803,7 +2575,106 @@ function createWorld(T) {
         lastLightUpdate = now;
     }
 
+    // Smooth weather transitions
+    const transitionCanvas = document.createElement('canvas');
+    transitionCanvas.width = 1024;
+    transitionCanvas.height = 512;
+    const transitionCtx = transitionCanvas.getContext('2d');
+    const transitionScratch = document.createElement('canvas');
+    transitionScratch.width = 1024;
+    transitionScratch.height = 512;
+    const scratchCtx = transitionScratch.getContext('2d');
+    const transitionTexture = track(new T.CanvasTexture(transitionCanvas));
+    transitionTexture.colorSpace = T.SRGBColorSpace;
+    const transitionMaterial = track(new T.MeshBasicMaterial({
+        map: transitionTexture, transparent: true, opacity: 0,
+        depthWrite: false, toneMapped: false, fog: false
+    }));
+    const transitionSky = new T.Mesh(weatherSky.geometry, transitionMaterial);
+    transitionSky.position.z = -95;
+    transitionSky.renderOrder = -80;
+    transitionSky.frustumCulled = false;
+    transitionSky.visible = false;
+    camera.add(transitionSky);
+
+    let weatherTransition = null;
+    let displayedWeather = null;
+    const weatherTransitionDuration = 1200;
+
+    function captureWeatherSky() {
+        scratchCtx.clearRect(0, 0, 1024, 512);
+        scratchCtx.drawImage(skyCanvas, 0, 0);
+        if (cloudLayer.visible) {
+            const offset = cloudTexture.offset.x * 1024;
+            scratchCtx.drawImage(cloudCanvas, -offset, 0);
+            scratchCtx.drawImage(cloudCanvas, 1024 - offset, 0);
+        }
+        if (transitionSky.visible) {
+            scratchCtx.globalAlpha = transitionMaterial.opacity;
+            scratchCtx.drawImage(transitionCanvas, 0, 0);
+            scratchCtx.globalAlpha = 1;
+        }
+        transitionCtx.clearRect(0, 0, 1024, 512);
+        transitionCtx.drawImage(transitionScratch, 0, 0);
+        transitionTexture.needsUpdate = true;
+    }
+
+    function weatherLightState() {
+        return {
+            sun: sun.intensity, ambient: ambient.intensity,
+            artificial: artificialLight.intensity,
+            sunColor: sun.color.clone(), ambientColor: ambient.color.clone(),
+            ground: ambient.groundColor.clone(),
+            stars: nightStars.visible ? starMaterial.opacity : 0
+        };
+    }
+
+    function blendWeatherLights(from, to, t) {
+        const mix = T.MathUtils.lerp;
+        sun.intensity = mix(from.sun, to.sun, t);
+        ambient.intensity = mix(from.ambient, to.ambient, t);
+        artificialLight.intensity = mix(from.artificial, to.artificial, t);
+        sun.color.copy(from.sunColor).lerp(to.sunColor, t);
+        ambient.color.copy(from.ambientColor).lerp(to.ambientColor, t);
+        ambient.groundColor.copy(from.ground).lerp(to.ground, t);
+        starMaterial.opacity = mix(from.stars, to.stars, t);
+        nightStars.visible = starMaterial.opacity > .005;
+    }
+
+    function advanceWeatherTransition(now) {
+        if (!weatherTransition) return false;
+        const tr = weatherTransition;
+        const p = reduced.matches ? 1 : T.MathUtils.clamp((now - tr.start) / weatherTransitionDuration, 0, 1);
+        const t = p * p * (3 - 2 * p);
+        blendWeatherLights(tr.from, tr.to, t);
+        transitionMaterial.opacity = 1 - t;
+        transitionSky.visible = p < 1;
+        if (p >= 1) weatherTransition = null;
+        return p < 1;
+    }
+
     function applyAtmosphere() {
+        const changed = displayedWeather !== null && displayedWeather !== currentWeather;
+        if (changed && !reduced.matches && !document.hidden) {
+            captureWeatherSky();
+            weatherTransition = { from: weatherLightState(), to: null, start: performance.now() };
+            transitionMaterial.opacity = 1;
+            transitionSky.visible = true;
+        } else if (changed) {
+            weatherTransition = null;
+            transitionSky.visible = false;
+            transitionMaterial.opacity = 0;
+        }
+        displayedWeather = currentWeather;
+        computeAtmosphere();
+        if (weatherTransition) {
+            weatherTransition.to = weatherLightState();
+            advanceWeatherTransition(performance.now());
+            schedule();
+        }
+    }
+
+    function computeAtmosphere() {
         const minute = atmosphereMinute;
 
         const { actualDay, progress } =
@@ -1820,7 +2691,7 @@ const azimuth = T.MathUtils.degToRad(
 
         const elevation = T.MathUtils.degToRad(
             T.MathUtils.clamp(
-                20 + 30 * Math.sin(progress * Math.PI)
+                (atmosphereMode === "auto" ? 6 + 44 * Math.sin(progress * Math.PI) : 20 + 30 * Math.sin(progress * Math.PI))
                 + 6 * Math.sin(celestialOffset),
                 12,
                 65
@@ -1892,9 +2763,9 @@ const azimuth = T.MathUtils.degToRad(
             artificialLight.intensity = 0.18;
         }
 
-        sun.intensity *= intensity;
+        const twilight = atmosphereMode === "auto" ? twilightState() : null; if (twilight) applyTwilightLighting(twilight); sun.intensity *= intensity;
         ambient.intensity *= intensity;
-        artificialLight.intensity *= intensity; updateNightEnvironment(actualDay, visualDay, intensity);
+        artificialLight.intensity *= intensity; updateNightEnvironment(actualDay, visualDay, intensity); if (twilight) applyTwilightDecorations(twilight, intensity);
 
         // The celestial body reflects the simulated time
         celestialBody.position
@@ -1911,6 +2782,14 @@ const azimuth = T.MathUtils.degToRad(
                 : 0xe0e9fa
         );
         updateWeatherVisuals(actualDay, visualDay);
+        if (twilight) {
+            celestialMaterial.opacity *= twilight.body;
+            celestialMaterial.transparent = celestialMaterial.opacity < 1;
+            celestialMaterial.depthWrite = celestialMaterial.opacity === 1;
+            const clearSky = currentWeather === 'clear' || currentWeather === 'partly';
+            starMaterial.opacity *= (1 - twilight.daylight) ** 2;
+            nightStars.visible = clearSky && starMaterial.opacity > .01;
+        }
 
         renderer.shadowMap.needsUpdate = true;
     }
@@ -2726,9 +3605,9 @@ else {
         const moving = target.distanceTo(goal) > .008 || Math.abs(zoom - goalZoom) > .002 || Math.abs(wrapAngle(goalAngle - angle)) > .002;
         if (!moving) { target.copy(goal); zoom = goalZoom; angle = goalAngle; lastTime = 0 }
         syncAtmosphere(now); camera.zoom = zoom; camera.updateProjectionMatrix();
-        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); updateAPIVisual(); renderer.render(scene, camera);
+        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); transitionSky.scale.copy(weatherSky.scale); updateAPIVisual(); const transitioning = advanceWeatherTransition(now); renderer.render(scene, camera);
         let keysMoving = false; for (const key of pianoKeys.values()) { if (key.until) { if (now >= key.until) { key.obj.material = key.material; key.obj.position.y = key.y; key.until = 0; schedule() } else keysMoving = true } }
-        if (moving || keysMoving) schedule();
+        if (moving || keysMoving || transitioning) schedule();
     }
     function schedule() { if (!disposed && !raf) raf = requestAnimationFrame(draw) }
     function focus(i) {
@@ -2812,5 +3691,5 @@ else {
         cloudTexture.offset.x = ((cloudTexture.offset.x - cloudWind*dt)%1+1)%1;
         schedule();
     }, 100);
-    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; clearInterval(cloudTimer); cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
+    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { stopRainRipples(); stopSnowTimer(); disposed = true; clearInterval(cloudTimer); cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
 }
