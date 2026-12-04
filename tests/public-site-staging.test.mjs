@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isPublicPath, stagePublicFiles } from '../scripts/stage-public-site.mjs';
+import { isPublicPath, stagePublicFiles, IMMERSIVE_RUNTIME } from '../scripts/stage-public-site.mjs';
 
 let temp, source, destination;
-const required = ['index.html', 'home/index.html', 'resume-site-only/index.html', 'projects/opus/index.html', 'style.css', 'script.js'];
+const required = ['index.html', 'home/index.html', 'resume-site-only/index.html', 'projects/opus/index.html', 'style.css', 'script.js', ...IMMERSIVE_RUNTIME];
 beforeEach(() => {
   temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-pages-')));
   source = path.join(temp, 'source'); destination = path.join(temp, 'public');
@@ -23,7 +23,7 @@ describe('public Pages staging', () => {
       expect(isPublicPath(p)).toBe(true);
     for (const p of ['ops/approval/private-ledger.mjs', 'docs/private-aws-pilot-runbook.md', 'tests/a.html',
       '.github/workflows/test.yml', 'demos/index.html', 'package.json', 'assets/.env', 'assets/reservations.json',
-      'assets/private/key.json', 'assets/../index.html', '/index.html', 'assets/credentials.json'])
+      'assets/private/key.json', 'assets/../index.html', '/index.html', 'assets/credentials.json', 'immersive/debug.json', 'journey/draft.html', 'resume/data/private.mjs'])
       expect(isPublicPath(p)).toBe(false);
   });
   it('copies only explicitly tracked public files and keeps draft route and private files out', () => {
