@@ -788,8 +788,66 @@ function createWorld(T) {
                 }
             }
         }
-else if (i === 2) { labDisplay(g, i, -.45, 1.6, -.25, 2.4, 1.45, 'desktop'); box(g, .18, 1, .2, -.45, .7, -.25, dark, i); labDisplay(g, i, 1.05, .9, .35, .78, 1.1, 'tablet'); labDisplay(g, i, 1.55, .56, .85, .4, .7, 'mobile') }
-        else if (i === 3) { taskDisplay(g, i, 0, 1.6, 0, 2.75, 1.65); box(g, .58, .8, .55, 0, .5, 0, dark, i); for (let j = 0; j < 3; j++) { box(g, .48, .35, .4, (j - 1) * .8, .3, 1.05, ivory, i); box(g, .25, .05, .03, (j - 1) * .8, .35, 1.27, mint, i) } }
+else if (i === 2) {
+            // Modern responsive interface laboratory
+            const aluminium = mat(0x9ca99e, 0.4, 0.25);
+            const graphite = mat(0x35473d, 0.55, 0.05);
+            const deviceBase = mat(0x718276, 0.65, 0);
+
+            // Desktop monitor and stand
+            labDisplay(g, i, -0.45, 1.6, -0.25,
+                2.4, 1.45, 'desktop');
+
+            box(g, 0.18, 1.0, 0.2,
+                -0.45, 0.7, -0.25, aluminium, i);
+
+            box(g, 1.10, 0.09, 0.65,
+                -0.45, 0.265, -0.18, graphite, i);
+
+            // Desktop keyboard
+            box(g, 1.55, 0.085, 0.48,
+                -0.65, 0.27, 0.87, graphite, i);
+
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 12; col++) {
+                    box(g, 0.095, 0.025, 0.085,
+                        -0.65 + (col - 5.5) * 0.115,
+                        0.325,
+                        0.72 + row * 0.11,
+                        ivory, i);
+                }
+            }
+
+            // Keyboard space bar
+            box(g, 0.63, 0.025, 0.065,
+                -0.65, 0.325, 1.04, ivory, i);
+
+            // Mouse
+            const mouse = ball(
+                g, 0.16, 0.35, 0.30, 0.88,
+                graphite, i
+            );
+
+            mouse.scale.set(0.65, 0.45, 1.0);
+
+            // Tablet and supporting stand
+            labDisplay(g, i, 1.05, 0.9, 0.35,
+                0.78, 1.1, 'tablet');
+
+            box(g, 0.48, 0.08, 0.45,
+                1.05, 0.26, 0.23, deviceBase, i);
+
+            box(g, 0.16, 0.40, 0.16,
+                1.05, 0.53, 0.17, aluminium, i);
+
+            // Mobile device and charging dock
+            labDisplay(g, i, 1.55, 0.56, 0.85,
+                0.4, 0.7, 'mobile');
+
+            box(g, 0.48, 0.07, 0.33,
+                1.55, 0.25, 0.82, graphite, i);
+        }
+else if (i === 3) { taskDisplay(g, i, 0, 1.6, 0, 2.75, 1.65); box(g, .58, .8, .55, 0, .5, 0, dark, i); for (let j = 0; j < 3; j++) { box(g, .48, .35, .4, (j - 1) * .8, .3, 1.05, ivory, i); box(g, .25, .05, .03, (j - 1) * .8, .35, 1.27, mint, i) } }
         else if (i === 4) { architecture(g, i) }
         else if (i === 5) { piano(g, i); for (const a of [-1.65, 1.65]) { box(g, .55, 2, .6, a, 1.1, -.65, wood, i); for (let k = 0; k < 4; k++)for (let b = 0; b < 3; b++)box(g, .12, .28, .4, a + (b - 1) * .15, .4 + k * .42, -.62, b === 1 ? gold : ivory, i) } }
         else { for (const a of [-1, 1]) box(g, .25, 2.5, .4, a, 1.3, 0, dark, i); box(g, 2.25, .28, .4, 0, 2.55, 0, gold, i); box(g, 1.7, .12, 2, 0, .28, .9, ivory, i); for (let k = 0; k < 3; k++)box(g, 1.4 - k * .3, .12, .33, 0, .36 + k * .12, 1.5 - k * .35, gold, i) }
