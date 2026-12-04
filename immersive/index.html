@@ -92,6 +92,19 @@
     Estimated daylight
 </span>
 
+<label for="weather-mode" data-en="Weather" data-pt="Meteorologia">Weather</label>
+<select id="weather-mode">
+    <option value="clear" data-en="Clear" data-pt="Limpo">Clear</option>
+    <option value="partly" data-en="Partly cloudy" data-pt="Parcialmente nublado">Partly cloudy</option>
+    <option value="cloudy" data-en="Overcast" data-pt="Nublado">Overcast</option>
+    <option value="rain" data-en="Rain" data-pt="Chuva">Rain</option>
+    <option value="storm" data-en="Thunderstorm" data-pt="Trovoada">Thunderstorm</option>
+    <option value="fog" data-en="Fog" data-pt="Nevoeiro">Fog</option>
+    <option value="snow" data-en="Snow" data-pt="Neve">Snow</option>
+    <option value="real" data-en="Local weather (share approximate location)" data-pt="Tempo local (partilhar localização aproximada)">Local weather (share approximate location)</option>
+</select>
+<span id="weather-status" role="status" class="solar-status"></span>
+<a id="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" hidden>Open-Meteo</a>
 <label for="light-brightness"
         data-en="Lighting"
         data-pt="Iluminação">Lighting</label>
