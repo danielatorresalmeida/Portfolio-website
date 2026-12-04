@@ -2782,6 +2782,7 @@ const azimuth = T.MathUtils.degToRad(
                 : 0xe0e9fa
         );
         updateWeatherVisuals(actualDay, visualDay);
+        setChapterLighting(actualDay, visualDay, twilight, intensity);
         if (twilight) {
             celestialMaterial.opacity *= twilight.body;
             celestialMaterial.transparent = celestialMaterial.opacity < 1;
@@ -2792,6 +2793,82 @@ const azimuth = T.MathUtils.degToRad(
         }
 
         renderer.shadowMap.needsUpdate = true;
+    }
+
+    // Individual chapter lighting: bounded, shadow-free local lights.
+    // Positions are in chapter-local coordinates, facing the interactive displays.
+    const chapterLightProfiles = [
+        { color: 0xffc48a, accent: 0xffce86, power: 11, x: -0.75, y: 3.15, z: 1.25 }, // Music
+        { color: 0xc3ebc5, accent: 0x9fe0ad, power: 9, x: 0.65, y: 3.30, z: 1.35 }, // Logic
+        { color: 0xe2efff, accent: 0xc5e3ff, power: 11, x: 0.15, y: 3.40, z: 1.35 }, // Interfaces
+        { color: 0xffe6bc, accent: 0xffdb9c, power: 11, x: -0.45, y: 3.20, z: 1.45 }, // Tasks
+        { color: 0xa2c7ff, accent: 0x8cbeff, power: 10, x: 0, y: 3.45, z: 1.20 }, // API
+        { color: 0xffcd92, accent: 0xffc76e, power: 12, x: 0, y: 3.35, z: 1.45 }, // OPUS
+        { color: 0xffdfaa, accent: 0xffd898, power: 10, x: 0, y: 3.45, z: 1.35 } // Gateway
+    ];
+    const chapterLights = [];
+    let chapterLightFocus = -1;
+    let chapterLightDemand = 0;
+    let chapterLightBrightness = 1;
+
+    function addChapterLight(g, i) {
+        const profile = chapterLightProfiles[i];
+        const light = new T.PointLight(profile.color, 0, 4.8, 2);
+        light.position.set(profile.x, profile.y, profile.z);
+        light.castShadow = false;
+        g.add(light);
+        chapterLights[i] = { light, profile, accents: new Map(), level: null };
+    }
+
+    function chapterAccent(i, original) {
+        const entry = chapterLights[i];
+        if (!entry.accents.has(original)) {
+            // Never mutate shared project materials or interactive display textures.
+            const material = track(original.clone());
+            material.emissive.setHex(entry.profile.accent);
+            material.emissiveIntensity = 0;
+            entry.accents.set(original, material);
+        }
+        return entry.accents.get(original);
+    }
+
+    function setChapterLighting(actualDay, visualDay, twilight, intensity) {
+        const darkness = twilight ? 1 - twilight.daylight
+            : !actualDay ? (visualDay ? 0.92 : 1)
+            : visualDay ? 0 : 0.78;
+        const weatherShade = {
+            clear: 0, partly: .09, cloudy: .30, rain: .42,
+            storm: .74, fog: .48, snow: .30
+        }[currentWeather] ?? 0;
+        chapterLightDemand = T.MathUtils.clamp(
+            darkness + (1 - darkness) * weatherShade, 0, 1
+        );
+        chapterLightBrightness = intensity;
+    }
+
+    function advanceChapterLighting(dt) {
+        let moving = false;
+        const blend = reduced.matches ? 1 : 1 - Math.exp(-dt / 220);
+        for (let i = 0; i < chapterLights.length; i++) {
+            const entry = chapterLights[i];
+            const focused = i === chapterLightFocus;
+            // A restrained emphasis on selection, even in full daylight.
+            const desired = T.MathUtils.clamp(
+                (chapterLightDemand * (focused ? 1.12 : 1) + (focused ? .10 : 0))
+                    * chapterLightBrightness, 0, 1.30
+            );
+            let level = entry.level === null ? desired
+                : T.MathUtils.lerp(entry.level, desired, blend);
+            if (Math.abs(level - desired) < .002) level = desired;
+            else moving = true;
+            if (level === entry.level) continue;
+            entry.level = level;
+            entry.light.intensity = entry.profile.power * level;
+            for (const material of entry.accents.values()) {
+                material.emissiveIntensity = level * .78;
+            }
+        }
+        return moving;
     }
 
     function piano(g, i) {
@@ -2820,7 +2897,7 @@ const azimuth = T.MathUtils.degToRad(
 
             // Decorative cabinet trim
             box(g, 2.35, 0.025, 0.025,
-                0, 1.79, -0.375, brass, i);
+                0, 1.79, -0.375, chapterAccent(i, brass), i);
 
             // Keyboard side panels
             for (const side of [-1, 1]) {
@@ -3082,6 +3159,7 @@ const azimuth = T.MathUtils.degToRad(
         const x = Math.cos(angle) * 7.15, z = Math.sin(angle) * 7.15;
         centers.push(new T.Vector3(x, .7, z));
         const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z); scene.add(g);
+        addChapterLight(g, i);
         const tile = mat(c.color);
         const platform = cylinder(g, 2.45, .35, 0, .04, 0, tile, i); platform.geometry.rotateY(Math.PI / 24);
         const pathLength = Math.hypot(x, z);
@@ -3159,6 +3237,10 @@ const azimuth = T.MathUtils.degToRad(
             box(g, 0.09, 0.035, 0.025,
                 0.72, 1.10, 0.075, indicator, i);
 
+            // Subtle green workstation light below the display.
+            box(g, 0.52, 0.035, 0.020,
+                -0.35, 1.10, 0.061, chapterAccent(i, keyboardCase));
+
             // Rear ventilation
             for (let v = 0; v < 6; v++) {
                 box(g, 1.20, 0.025, 0.015,
@@ -3210,6 +3292,10 @@ else if (i === 2) {
 
             box(g, 1.10, 0.09, 0.65,
                 -0.45, 0.265, -0.18, graphite, i);
+
+            // Recessed neutral light on the monitor base.
+            box(g, 0.62, 0.025, 0.020,
+                -0.45, 0.292, 0.151, chapterAccent(i, graphite));
 
             // Desktop keyboard
             box(g, 1.55, 0.085, 0.48,
@@ -3263,6 +3349,10 @@ else if (i === 3) {
             // Workstation desk
             box(g, 3.20, 0.14, 1.65,
                 0, 0.63, 0.20, deskWood, i);
+
+            // Warm integrated desk-edge light.
+            box(g, 0.92, 0.025, 0.018,
+                -0.55, 0.605, 1.032, chapterAccent(i, metal));
 
             // Desk legs
             for (const lx of [-1.40, 1.40]) {
@@ -3319,7 +3409,14 @@ else if (i === 3) {
                     graphite, i);
             }
         }
-else if (i === 4) { architecture(g, i) }
+else if (i === 4) {
+            architecture(g, i);
+            // Small blue equipment-zone accents outside the interactive nodes.
+            for (const side of [-1, 1]) {
+                box(g, 0.045, 0.035, 0.38,
+                    side * 2.12, 0.240, 0.30, chapterAccent(i, dark));
+            }
+        }
         else if (i === 5) {
             // OPUS classical music library
             const walnut = mat(0x795b43, 0.75, 0);
@@ -3373,7 +3470,7 @@ else if (i === 4) { architecture(g, i) }
                     sx, 2.095, -0.72, walnut, i);
 
                 box(g, 0.82, 0.025, 0.025,
-                    sx, 2.05, -0.32, brass, i);
+                    sx, 2.05, -0.32, chapterAccent(i, brass), i);
             }
 
             // Central catalogue desk
@@ -3543,7 +3640,7 @@ else {
                 new T.TorusGeometry(
                     0.88, 0.035, 8, 48, Math.PI
                 ),
-                brass,
+                chapterAccent(i, brass),
                 0, 1.675, -0.275, i
             );
 
@@ -3605,13 +3702,14 @@ else {
         const moving = target.distanceTo(goal) > .008 || Math.abs(zoom - goalZoom) > .002 || Math.abs(wrapAngle(goalAngle - angle)) > .002;
         if (!moving) { target.copy(goal); zoom = goalZoom; angle = goalAngle; lastTime = 0 }
         syncAtmosphere(now); camera.zoom = zoom; camera.updateProjectionMatrix();
-        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); transitionSky.scale.copy(weatherSky.scale); updateAPIVisual(); const transitioning = advanceWeatherTransition(now); renderer.render(scene, camera);
+        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); transitionSky.scale.copy(weatherSky.scale); updateAPIVisual(); const transitioning = advanceWeatherTransition(now); const chapterLightingMoving = advanceChapterLighting(dt); renderer.render(scene, camera);
         let keysMoving = false; for (const key of pianoKeys.values()) { if (key.until) { if (now >= key.until) { key.obj.material = key.material; key.obj.position.y = key.y; key.until = 0; schedule() } else keysMoving = true } }
-        if (moving || keysMoving || transitioning) schedule();
+        if (moving || keysMoving || transitioning || chapterLightingMoving) schedule();
     }
     function schedule() { if (!disposed && !raf) raf = requestAnimationFrame(draw) }
     function focus(i) {
         if (i < 0) { goal.set(0, .35, 0); goalZoom = 1.25; goalAngle = angle + wrapAngle(.65 - angle) } else { goal.copy(centers[i]); goalZoom = 2.4; goalAngle = angle + wrapAngle(Math.atan2(-centers[i].x, -centers[i].z) + .35 - angle) }
+        chapterLightFocus = i;
         markers.forEach((m, j) => { m.visible = j === i; }); schedule();
     }
     function resize() { const w = mount.clientWidth, h = mount.clientHeight; if (!w || !h) return; const aspect = w / h, half = Math.max(12.7, 12.7 / aspect); camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half; renderer.setSize(w, h, false); schedule() }
