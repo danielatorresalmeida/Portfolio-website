@@ -720,6 +720,7 @@ function saveEnvironment() {
 }
 
 function updateAtmosphere() {
+    syncWeatherLocation();
     const settings = readEnvironment();
 
     world?.setAtmosphere(...settings);
@@ -760,6 +761,89 @@ document.addEventListener('visibilitychange', () => {
 });
 
 readEnvironment();
+// Adaptive weather environment
+const weatherMode = $('weather-mode');
+const weatherStatus = $('weather-status');
+const weatherCredit = $('weather-credit');
+const weatherNames = {
+    clear: ['Clear', 'Limpo'], partly: ['Partly cloudy', 'Parcialmente nublado'],
+    cloudy: ['Overcast', 'Nublado'], rain: ['Rain', 'Chuva'],
+    storm: ['Thunderstorm', 'Trovoada'], fog: ['Fog', 'Nevoeiro'], snow: ['Snow', 'Neve']
+};
+let currentWeather = 'clear';
+let weatherRequest = null;
+let weatherRequestKey = '';
+let weatherLastKey = '';
+let weatherLastTime = 0;
+function weatherFromCode(code) {
+    if (!Number.isInteger(code)) return null;
+    if ([95,96,99].includes(code)) return 'storm';
+    if ([71,73,75,77,85,86].includes(code)) return 'snow';
+    if ([45,48].includes(code)) return 'fog';
+    if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return 'rain';
+    if (code === 3) return 'cloudy';
+    if (code === 1 || code === 2) return 'partly';
+    return code === 0 ? 'clear' : null;
+}
+function changeWeather(kind) {
+    if (currentWeather === kind) return;
+    currentWeather = kind;
+    world?.refreshWeather();
+}
+function syncWeatherLocation() {
+    if (weatherMode.value !== 'real' || !solarLocation) {
+        weatherRequest?.abort();
+        weatherRequest = null;
+        weatherRequestKey = '';
+        weatherLastKey = '';
+        weatherCredit.hidden = true;
+        if (weatherMode.value === 'real') {
+            solarLabel(weatherStatus, 'Enable location first', 'Ativa primeiro a localização');
+            changeWeather('clear');
+        } else {
+            solarLabel(weatherStatus, 'Simulated weather', 'Meteorologia simulada');
+            changeWeather(weatherMode.value);
+        }
+        return;
+    }
+    const key = `${solarLocation.latitude},${solarLocation.longitude}`;
+    if (weatherRequest && weatherRequestKey === key) return;
+    if (weatherLastKey === key && Date.now() - weatherLastTime < 900000) return;
+    weatherRequest?.abort();
+    const request = new AbortController();
+    weatherRequest = request;
+    weatherRequestKey = key;
+    const newLocation = weatherLastKey !== key;
+    weatherLastKey = key;
+    weatherLastTime = Date.now();
+    if (newLocation) changeWeather('clear');
+    weatherCredit.hidden = true;
+    solarLabel(weatherStatus, 'Loading weather...', 'A consultar meteorologia...');
+    const query = new URLSearchParams({latitude: String(solarLocation.latitude), longitude: String(solarLocation.longitude), current: 'weather_code'});
+    const timeout = setTimeout(() => request.abort(), 10000);
+    fetch('https://api.open-meteo.com/v1/forecast?' + query, {signal: request.signal, credentials: 'omit', referrerPolicy: 'no-referrer'})
+        .then(response => { if (!response.ok) throw Error('Weather unavailable'); return response.json(); })
+        .then(data => {
+            if (weatherRequest !== request || weatherMode.value !== 'real') return;
+            const kind = weatherFromCode(data.current?.weather_code);
+            if (!kind) throw Error('Unknown weather code');
+            changeWeather(kind);
+            weatherCredit.hidden = false;
+            solarLabel(weatherStatus, 'Local weather: ' + weatherNames[kind][0], 'Tempo local: ' + weatherNames[kind][1]);
+        })
+        .catch(() => {
+            if (weatherRequest !== request) return;
+            solarLabel(weatherStatus, 'Weather unavailable - clear fallback', 'Meteorologia indisponível - céu limpo');
+            changeWeather('clear');
+        })
+        .finally(() => { clearTimeout(timeout); if (weatherRequest === request) { weatherRequest = null; weatherRequestKey = ''; } });
+}
+setInterval(() => { if (weatherMode.value === 'real' && !document.hidden) syncWeatherLocation(); }, 60000);
+weatherMode.addEventListener('change', () => {
+    // Choosing real weather is an explicit opt-in to the external request.
+    weatherLastKey = '';
+    syncWeatherLocation();
+});
 function createWorld(T) {
     const mount = $('viewport'), renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = T.SRGBColorSpace;
@@ -1002,7 +1086,98 @@ function createWorld(T) {
     scene.add(camera);
     camera.add(nightStars);
 
+    // Atmospheric sky, independent of the scene geometry.
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 1024;
+    skyCanvas.height = 512;
+    const skyCtx = skyCanvas.getContext('2d');
+    const skyTexture = track(new T.CanvasTexture(skyCanvas));
+    skyTexture.colorSpace = T.SRGBColorSpace;
+    const skyMaterial = track(new T.MeshBasicMaterial({map: skyTexture, depthWrite: false, toneMapped: false}));
+    const weatherSky = new T.Mesh(track(new T.PlaneGeometry(2, 2)), skyMaterial);
+    weatherSky.position.z = -100;
+    weatherSky.frustumCulled = false;
+    weatherSky.renderOrder = -100;
+    camera.add(weatherSky); skyMaterial.fog = false;
+    let lastSky = '';
+    const weatherProfiles = {
+        clear: [1,1,1,0], partly: [.82,1.04,.84,4], cloudy: [.35,1.18,.18,16],
+        rain: [.38,1.08,.32,10], storm: [.06,.92,.04,24], fog: [.12,1.12,.06,0], snow: [.52,1.15,.50,11]
+    };
+    // Volumetric atmosphere refinement
+    const atmosphericFog = new T.Fog(
+        0xd5dfe0, 20, 52
+    );
+
+    function updateWeatherVisuals(actualDay, visualDay) {
+        const kind = currentWeather;
+
+        if (kind === 'fog') {
+            atmosphericFog.color.setHex(
+                visualDay ? 0xd5dfe0 : 0x536575
+            );
+
+            scene.fog = atmosphericFog;
+        } else {
+            scene.fog = null;
+        }
+        const [direct, fill, visibility, clouds] = weatherProfiles[kind];
+        sun.intensity *= direct;
+        ambient.intensity *= fill;
+        celestialMaterial.transparent = visibility < 1;
+        celestialMaterial.opacity = visibility;
+        celestialMaterial.depthWrite = visibility === 1;
+        nightStars.visible = nightStars.visible && (kind === 'clear' || kind === 'partly');
+        starMaterial.opacity = kind === 'partly' ? .35 : .75;
+        mount.dataset.weather = kind;
+        const key = `${kind}:${actualDay}:${visualDay}`;
+        if (key === lastSky) return;
+        lastSky = key;
+        const palette = visualDay
+            ? (actualDay ? ['#a8c9dd','#f0eadc'] : ['#b2b9c9','#e3d6c1'])
+            : (actualDay ? ['#34444f','#66717a'] : ['#0d192b','#253e55']);
+        const severe = kind === 'storm' || kind === 'rain';
+        const colors = kind === 'fog' ? (visualDay ? ['#d0dbde','#e0e7e7'] : ['#435463','#667581']) : kind === 'clear' || kind === 'partly' ? palette
+            : visualDay ? (severe ? (kind === 'storm' ? ['#26354d','#657384'] : ['#8495a4','#c7d0d5']) : ['#a7b3bd','#e0e3de'])
+            : (severe ? (kind === 'storm' ? ['#080e1a','#263044'] : ['#182638','#45576b']) : ['#243347','#53616d']);
+        const gradient = skyCtx.createLinearGradient(0,0,0,512);
+        gradient.addColorStop(0,colors[0]);
+        gradient.addColorStop(1,colors[1]);
+        skyCtx.fillStyle = gradient;
+        skyCtx.fillRect(0,0,1024,512);
+        for (let i=0;i<clouds;i++) {
+            const x = (137 + i*239) % 1150 - 60;
+            const y = 30 + (i*71)%195;
+            skyCtx.save();
+            skyCtx.translate(x,y);
+            skyCtx.scale(1.9,.55);
+            const cloud = skyCtx.createRadialGradient(0,0,8,0,0,105);
+            cloud.addColorStop(0, visualDay ? (severe ? (kind === 'storm' ? 'rgba(24,33,49,.85)' : 'rgba(105,119,132,.42)') : 'rgba(255,255,255,.84)') : 'rgba(117,137,160,.38)');
+            cloud.addColorStop(1,'rgba(125,145,165,0)');
+            skyCtx.fillStyle = cloud;
+            skyCtx.fillRect(-105,-105,210,210);
+            skyCtx.restore();
+        }
+        if (kind === 'fog') {
+            const haze = skyCtx.createLinearGradient(0,180,0,512);
+            haze.addColorStop(0,'rgba(200,211,216,0)');
+            haze.addColorStop(1,'rgba(200,211,216,.55)');
+            skyCtx.fillStyle=haze; skyCtx.fillRect(0,180,1024,332);
+        }
+        skyTexture.needsUpdate = true;
+    }
+    function refreshWeather() { applyAtmosphere(); schedule(); }
+
     function updateStarField() {
+        if (scene.fog === atmosphericFog) {
+            const proximity = T.MathUtils.clamp(
+                (camera.zoom - 1.25) / 3, 0, 1
+            );
+
+            atmosphericFog.near = 20 + proximity * 9;
+            atmosphericFog.far = 52 + proximity * 14;
+        }
+        weatherSky.scale.set((camera.right-camera.left)/(2*camera.zoom), (camera.top-camera.bottom)/(2*camera.zoom), 1);
         nightStars.scale.set(
             (camera.right - camera.left) / (2 * camera.zoom),
             (camera.top - camera.bottom) / (2 * camera.zoom),
@@ -1345,6 +1520,7 @@ const azimuth = T.MathUtils.degToRad(
                 ? (visualDay ? 0xffd477 : 0xc9a96e)
                 : 0xe0e9fa
         );
+        updateWeatherVisuals(actualDay, visualDay);
 
         renderer.shadowMap.needsUpdate = true;
     }
@@ -2236,5 +2412,5 @@ else {
     renderer.shadowMap.autoUpdate = false; setAtmosphere(...readEnvironment());
     renderer.shadowMap.needsUpdate = true;
     resize(); focus(-1); refreshAPI();
-    return { focus, zoomBy, setAtmosphere, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
+    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
 }

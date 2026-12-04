@@ -204,3 +204,103 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
     background: #d7b980;
     color: #172c24;
 }
+/* Weather overlay: decorative precipitation, independent of WebGL. */
+#viewport[data-weather="rain"]::after,
+#viewport[data-weather="storm"]::after,
+#viewport[data-weather="snow"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='160'%3E%3Cg stroke='%23e4f1ff' stroke-width='1.2' opacity='.6'%3E%3Cpath d='M12 7l-6 18M43 69l-6 18M81 22l-6 18M123 104l-6 18M161 44l-6 18M68 137l-6 18M145 4l-6 18'/%3E%3C/g%3E%3C/svg%3E");
+    opacity: .38;
+    animation: portfolio-rain .65s linear infinite;
+}
+#viewport[data-weather="storm"]::after { opacity: .58; animation-duration: .42s; }
+#viewport[data-weather="snow"]::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='160'%3E%3Cg fill='white' opacity='.8'%3E%3Ccircle cx='12' cy='7' r='2'/%3E%3Ccircle cx='43' cy='69' r='2.5'/%3E%3Ccircle cx='81' cy='22' r='1.5'/%3E%3Ccircle cx='123' cy='104' r='2'/%3E%3Ccircle cx='161' cy='44' r='1.7'/%3E%3Ccircle cx='68' cy='137' r='2'/%3E%3C/g%3E%3C/svg%3E");
+    animation-duration: 5s;
+    opacity: .6;
+}
+@keyframes portfolio-rain { from { background-position: 0 0; } to { background-position: -170px 160px; } }
+@media (prefers-reduced-motion: reduce) {
+    #viewport[data-weather]::after { animation: none !important; }
+}
+#weather-credit { color: #e5c77e; font-size: .75rem; }
+#weather-credit[hidden] { display: none; }
+
+/* Thunderstorm refinement */
+
+#viewport[data-weather="rain"]::after {
+    opacity: .30;
+    animation-duration: .85s;
+}
+
+#viewport[data-weather="storm"]::after {
+    opacity: .68;
+    background-size: 105px 99px;
+    animation-duration: .34s;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='160'%3E%3Cg stroke='%23dcecff' stroke-width='1.5' opacity='.75'%3E%3Cpath d='M25 5l-20 37M65 45l-20 37M105 12l-20 37M150 80l-20 37M170 20l-20 37M90 110l-20 37M45 115l-20 37M165 125l-20 37'/%3E%3C/g%3E%3C/svg%3E");
+
+    animation-name: portfolio-storm-rain;
+}
+
+@keyframes portfolio-storm-rain {
+    from {
+        background-position: 0 0;
+    }
+
+    to {
+        background-position: -105px 99px;
+    }
+}
+
+/* Distant lightning, without full-screen flashes */
+
+#viewport[data-weather="storm"]::before {
+    content: "";
+    position: absolute;
+
+    top: 5%;
+    right: 12%;
+
+    width: 20%;
+    height: 35%;
+
+    pointer-events: none;
+    z-index: 1;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260'%3E%3Cg fill='none' stroke='%23c8dcff' stroke-linejoin='round'%3E%3Cpath stroke-width='3' d='M120 0L91 56L112 78L68 142L86 158L42 248'/%3E%3Cpath stroke-width='1.5' d='M91 56L53 79L29 125M68 142L126 165L143 216M112 78L155 100L177 142'/%3E%3C/g%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+
+    filter: drop-shadow(0 0 9px #a5bfff);
+
+    opacity: 0;
+
+    animation: portfolio-lightning 14s linear infinite;
+}
+
+@keyframes portfolio-lightning {
+    0%, 8%, 24%, 100% {
+        opacity: 0;
+    }
+
+    15% {
+        opacity: .65;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #viewport[data-weather="storm"]::before {
+        display: none;
+    }
+
+    #viewport[data-weather="storm"]::after {
+        animation: none !important;
+    }
+}
