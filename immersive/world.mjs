@@ -814,7 +814,28 @@ function createWorld(T) {
         );
 
         walkway.rotation.y = pathAngle;
-        const marker = cylinder(g, .19, .22, 0, 2.95, 0, gold, i); markers.push(marker);
+        // Integrated chapter selection indicator
+        const selectionMaterial = track(
+            new T.MeshBasicMaterial({
+                color: 0xd7b980,
+                toneMapped: false,
+                side: T.DoubleSide
+            })
+        );
+
+        const marker = mesh(
+            g,
+            new T.RingGeometry(2.30, 2.39, 64),
+            selectionMaterial,
+            0, 0.225, 0
+        );
+
+        marker.rotation.x = -Math.PI / 2;
+        marker.castShadow = false;
+        marker.receiveShadow = false;
+        marker.visible = false;
+
+        markers.push(marker);
         if (i === 0) { piano(g, i) }
         else if (i === 1) {
             // Retro programming workstation
@@ -1303,7 +1324,7 @@ else {
     function schedule() { if (!disposed && !raf) raf = requestAnimationFrame(draw) }
     function focus(i) {
         if (i < 0) { goal.set(0, .35, 0); goalZoom = 1.25; goalAngle = angle + wrapAngle(.65 - angle) } else { goal.copy(centers[i]); goalZoom = 2.4; goalAngle = angle + wrapAngle(Math.atan2(-centers[i].x, -centers[i].z) + .35 - angle) }
-        markers.forEach((m, j) => m.scale.setScalar(j === i ? 1.65 : 1)); schedule();
+        markers.forEach((m, j) => { m.visible = j === i; }); schedule();
     }
     function resize() { const w = mount.clientWidth, h = mount.clientHeight; if (!w || !h) return; const aspect = w / h, half = Math.max(12.7, 12.7 / aspect); camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half; renderer.setSize(w, h, false); schedule() }
     const obs = new ResizeObserver(resize); obs.observe(mount);
