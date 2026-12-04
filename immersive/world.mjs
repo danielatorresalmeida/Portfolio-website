@@ -522,7 +522,24 @@ function createWorld(T) {
         const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z); scene.add(g);
         const tile = mat(c.color);
         const platform = cylinder(g, 2.45, .35, 0, .04, 0, tile, i); platform.geometry.rotateY(Math.PI / 24);
-        line(scene, [0, .05, 0], [x, .05, z], .075, gold, i);
+        const pathLength = Math.hypot(x, z);
+        const pathAngle = Math.atan2(x, z);
+
+        const pathStone = mat(0xcac5b2, 0.9, 0);
+
+        const pathBorder = box(
+            scene, 0.84, 0.07, pathLength,
+            x / 2, 0.025, z / 2, baseTrim, i
+        );
+
+        pathBorder.rotation.y = pathAngle;
+
+        const walkway = box(
+            scene, 0.70, 0.035, pathLength,
+            x / 2, 0.075, z / 2, pathStone, i
+        );
+
+        walkway.rotation.y = pathAngle;
         const marker = cylinder(g, .19, .22, 0, 2.95, 0, gold, i); markers.push(marker);
         if (i === 0) { piano(g, i) }
         else if (i === 1) { box(g, 2.7, .18, 1.35, 0, .9, 0, wood, i); for (const a of [-1, 1]) box(g, .15, .78, .15, a, .45, -.4, dark, i); box(g, 1.7, 1.28, .65, 0, 1.68, -.24, ivory, i); terminal(g, i, 0, 1.68, .12, 1.4, .93); box(g, 1.52, .14, .55, 0, 1.08, .66, dark, i); for (let k = 0; k < 8; k++)box(g, .13, .06, .16, (k - 3.5) * .17, 1.19, .66, ivory, i) }
