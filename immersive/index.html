@@ -35,7 +35,83 @@
 </section>
 <section id="experience" class="experience" hidden aria-label="Interactive world">
 <div id="viewport" class="viewport"></div>
-<div class="world-top"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
+<div class="world-top"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><div class="environment-controls">
+
+    <label for="light-mode"
+        data-en="Environment"
+        data-pt="Ambiente">Environment</label>
+
+    <select id="light-mode">
+        <option value="auto"
+            data-en="Automatic"
+            data-pt="Automático">Automatic</option>
+
+        <option value="day"
+            data-en="Prefer light"
+            data-pt="Preferir claro">Prefer light</option>
+
+        <option value="night"
+            data-en="Prefer dark"
+            data-pt="Preferir escuro">Prefer dark</option>
+    </select>
+
+    <label class="environment-clock">
+        <span aria-hidden="true">&#128337;</span>
+
+        <span data-en="Time"
+              data-pt="Hora">Time</span>
+
+        <input id="environment-time" step="1"
+            type="time"
+            value="12:00:00"
+            required>
+    </label>
+
+    <label class="local-clock-toggle">
+        <input id="local-clock"
+            type="checkbox"
+            checked>
+
+        <span data-en="Local time"
+              data-pt="Hora local">Local time</span>
+    </label>
+
+    <button id="solar-location"
+    type="button"
+    aria-pressed="false"
+    data-en="Use location"
+    data-pt="Usar localização">
+    Use location
+</button>
+
+<span id="solar-status"
+    class="solar-status"
+    role="status"
+    data-en="Estimated daylight"
+    data-pt="Horário solar estimado">
+    Estimated daylight
+</span>
+
+<label for="light-brightness"
+        data-en="Lighting"
+        data-pt="Iluminação">Lighting</label>
+
+    <select id="light-brightness">
+        <option value="soft"
+            data-en="Soft"
+            data-pt="Suave">Soft</option>
+
+        <option value="normal" selected
+            data-en="Normal"
+            data-pt="Normal">Normal</option>
+
+        <option value="bright"
+            data-en="Bright"
+            data-pt="Intensa">Bright</option>
+    </select>
+
+</div>
+<button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button></div>
 <div id="world-status" role="status" class="world-status"></div>
 <aside id="chapter-panel" class="chapter-panel" aria-labelledby="scene-title"><p class="eyebrow" id="scene-number"></p><h2 id="scene-title"></h2><p id="scene-description"></p><div id="scene-links" class="scene-links"></div></aside>
 <aside id="detail-panel" class="detail-panel" hidden aria-labelledby="detail-title"><div class="detail-head"><h2 id="detail-title" tabindex="-1"></h2><button id="close-detail" type="button" data-en="Close" data-pt="Fechar">Close</button></div><div id="detail-content"></div></aside>
