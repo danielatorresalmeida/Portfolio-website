@@ -76,7 +76,7 @@ function syncNote() {
 function pianoFeedback() {
     if (selected === 0) $('world-status').textContent = noteError ? tr('Audio unavailable · use the piano panel', 'Áudio indisponível · utiliza o painel do piano') : tr('Click piano keys to play', 'Clica nas teclas para tocar') + (lastNote === null ? '' : ' · ' + noteName(lastNote, lang === 'pt-PT'));
 }
-function playNote(midi) {
+function playNote(midi) { weatherAudio.duck();
     lastNote = midi; noteError = false; const token = ++noteToken; syncNote(); pianoFeedback(); world?.pressNote(midi);
     instrument.play(midi).catch(() => { if (token === noteToken) { noteError = true; syncNote(); pianoFeedback() } });
 }
@@ -844,6 +844,147 @@ weatherMode.addEventListener('change', () => {
     weatherLastKey = '';
     syncWeatherLocation();
 });
+// Procedural weather audio: no remote recordings or autoplay.
+const weatherAudio = (() => {
+    const toggle = $('weather-audio-toggle');
+    const volume = $('weather-audio-volume');
+    const level = $('weather-audio-level');
+    const status = $('weather-audio-status');
+    const experience = $('experience');
+    const viewport = $('viewport');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    let context, master, wind, rain, thunderBuffer, timer = 0;
+    let enabled = false, duckUntil = 0, lastThunder = 0, lastKind = '';
+    let thunder = null, pendingThunder = 0, active = false;
+    const profiles = {
+        clear: [.055, 0], partly: [.09, 0], cloudy: [.14, 0],
+        fog: [.035, 0], snow: [.07, 0], rain: [.13, .30], storm: [.35, .50]
+    };
+    try {
+        const saved = localStorage.getItem('portfolio-ambient-volume');
+        if (saved !== null && /^\d{1,3}$/.test(saved)) volume.value = Math.min(100, Number(saved));
+    } catch {}
+    level.value = volume.value + '%';
+    function noise(seconds) {
+        const buffer = context.createBuffer(1, Math.floor(context.sampleRate * seconds), context.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        return buffer;
+    }
+    function layer(buffer, filterType, frequency) {
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        source.buffer = buffer; source.loop = true;
+        filter.type = filterType; filter.frequency.value = frequency;
+        gain.gain.value = 0;
+        source.connect(filter).connect(gain).connect(master);
+        source.start();
+        return gain;
+    }
+    function init() {
+        context = new Audio();
+        master = context.createGain(); master.gain.value = 0;
+        master.connect(context.destination);
+        const loop = noise(9);
+        wind = layer(loop, 'lowpass', 470);
+        rain = layer(noise(11), 'highpass', 1200);
+        thunderBuffer = noise(5);
+    }
+    function target(param, value, speed = .25) {
+        param.cancelScheduledValues(context.currentTime);
+        param.setTargetAtTime(value, context.currentTime, speed);
+    }
+    function stopThunder() {
+        clearTimeout(pendingThunder); pendingThunder = 0;
+        if (thunder) {
+            try { thunder.stop(); } catch {}
+            thunder = null;
+        }
+    }
+    function rumble() {
+        if (!active || context.state !== 'running' || currentWeather !== 'storm') return;
+        stopThunder();
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        const t = context.currentTime;
+        source.buffer = thunderBuffer;
+        filter.type = 'lowpass'; filter.frequency.value = 145;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(.48, t + .45);
+        gain.gain.exponentialRampToValueAtTime(.001, t + 4.8);
+        source.connect(filter).connect(gain).connect(master);
+        thunder = source;
+        source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); if (thunder === source) thunder = null; };
+        source.start(t); source.stop(t + 4.95);
+        lastThunder = Date.now();
+    }
+    function mix() {
+        if (!active || !context || context.state !== 'running') return;
+        const kind = currentWeather;
+        const [w, r] = profiles[kind] || profiles.clear;
+        if (kind !== lastKind) {
+            stopThunder(); lastKind = kind; lastThunder = Date.now();
+        }
+        target(wind.gain, w); target(rain.gain, r);
+        target(master.gain, Number(volume.value) / 100 * .65 * (Date.now() < duckUntil ? .25 : 1));
+        // Fallback when animations are suppressed or started before audio was enabled.
+        if (kind === 'storm' && !pendingThunder && Date.now() - lastThunder > 18000) rumble();
+    }
+    function sync() {
+        const shouldPlay = enabled && !document.hidden && !experience.hidden;
+        if (shouldPlay === active) return;
+        active = shouldPlay;
+        clearInterval(timer); timer = 0;
+        if (!context) return;
+        if (active) {
+            context.resume().then(() => { if (active) mix(); }).catch(() => {});
+            lastThunder = Date.now();
+            timer = setInterval(mix, 250);
+        } else {
+            stopThunder();
+            master.gain.cancelScheduledValues(context.currentTime);
+            master.gain.setValueAtTime(0, context.currentTime);
+            context.suspend().catch(() => {});
+        }
+    }
+    function lightning(event) {
+        if (!active || reduced.matches || event.animationName !== 'portfolio-lightning' || currentWeather !== 'storm') return;
+        clearTimeout(pendingThunder);
+        // CSS lightning peaks 2.1s after the cycle begins; thunder follows.
+        pendingThunder = setTimeout(() => { pendingThunder = 0; rumble(); }, 2900);
+    }
+    viewport.addEventListener('animationstart', lightning);
+    viewport.addEventListener('animationiteration', lightning);
+    new MutationObserver(sync).observe(experience, { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('visibilitychange', sync);
+    volume.addEventListener('input', () => {
+        level.value = volume.value + '%';
+        try { localStorage.setItem('portfolio-ambient-volume', volume.value); } catch {}
+        mix();
+    });
+    toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        try {
+            if (!Audio) throw Error('Audio unavailable');
+            if (!enabled) {
+                if (!context) init();
+                await context.resume();
+                enabled = true;
+            } else enabled = false;
+            toggle.setAttribute('aria-pressed', String(enabled));
+            volume.disabled = !enabled;
+            solarLabel(status, enabled ? 'Sound on' : 'Sound off', enabled ? 'Som ligado' : 'Som desligado');
+            sync();
+        } catch {
+            enabled = false; sync(); toggle.setAttribute('aria-pressed', 'false'); volume.disabled = true;
+            solarLabel(status, 'Audio unavailable', 'Audio indisponivel');
+        } finally { toggle.disabled = false; }
+    });
+    return { duck() { if (active) { duckUntil = Date.now() + 1200; mix(); } } };
+})();
 function createWorld(T) {
     const mount = $('viewport'), renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = T.SRGBColorSpace;

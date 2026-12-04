@@ -105,6 +105,13 @@
 </select>
 <span id="weather-status" role="status" class="solar-status"></span>
 <a id="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" hidden>Open-Meteo</a>
+<div class="weather-audio-controls">
+    <button id="weather-audio-toggle" type="button" aria-pressed="false" data-en="Ambient sound" data-pt="Som ambiente">Ambient sound</button>
+    <label for="weather-audio-volume" data-en="Volume" data-pt="Volume">Volume</label>
+    <input id="weather-audio-volume" type="range" min="0" max="100" value="25" disabled>
+    <output id="weather-audio-level" for="weather-audio-volume">25%</output>
+    <span id="weather-audio-status" role="status" class="solar-status"></span>
+</div>
 <label for="light-brightness"
         data-en="Lighting"
         data-pt="Iluminação">Lighting</label>
