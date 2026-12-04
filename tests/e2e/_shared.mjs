@@ -32,7 +32,7 @@ function resolveRequestFile(rootDir, pathname) {
   const safePathname = decodeURIComponent(pathname);
   const initial = path.resolve(rootDir, `.${safePathname}`);
 
-  if (!initial.startsWith(rootDir)) return null;
+  if (!(initial === rootDir || initial.startsWith(rootDir + path.sep))) return null;
 
   if (fs.existsSync(initial) && fs.statSync(initial).isFile()) return initial;
 
@@ -43,17 +43,24 @@ function resolveRequestFile(rootDir, pathname) {
 
   if (safePathname.endsWith("/")) {
     const indexPath = path.resolve(rootDir, `.${safePathname}index.html`);
-    if (indexPath.startsWith(rootDir) && fs.existsSync(indexPath)) return indexPath;
+    if (indexPath.startsWith(rootDir + path.sep) && fs.existsSync(indexPath)) return indexPath;
   }
 
   return null;
 }
 
-export async function startStaticServer() {
-  const rootDir = path.resolve(__dirname, "..", "..");
+export async function startStaticServer(root = path.resolve(__dirname, "..", ".."), basePath = "") {
+  const rootDir = fs.realpathSync(root);
+  if (basePath && !/^\/[a-zA-Z0-9_-]+$/.test(basePath)) throw Error("Invalid test base path.");
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
-    const filePath = resolveRequestFile(rootDir, url.pathname);
+    const pathname = url.pathname;
+    if (basePath && !pathname.startsWith(basePath + "/")) {
+      res.writeHead(404).end("Not Found");
+      return;
+    }
+    let filePath = null;
+    try { filePath = resolveRequestFile(rootDir, pathname.slice(basePath.length)); } catch { /* malformed URL */ }
 
     if (!filePath) {
       res.statusCode = 404;
