@@ -1186,8 +1186,99 @@ else if (i === 4) { architecture(g, i) }
                 }
             }
         }
-else { for (const a of [-1, 1]) box(g, .25, 2.5, .4, a, 1.3, 0, dark, i); box(g, 2.25, .28, .4, 0, 2.55, 0, gold, i); box(g, 1.7, .12, 2, 0, .28, .9, ivory, i); for (let k = 0; k < 3; k++)box(g, 1.4 - k * .3, .12, .33, 0, .36 + k * .12, 1.5 - k * .35, gold, i) }
-        // Numbered signs are illustrative labels, not project screenshots.
+else {
+            // The next chapter architectural gateway
+            const stone = mat(0xe0ddce, 0.85, 0);
+            const forest = mat(0x354d40, 0.65, 0);
+            const brass = mat(0xb79a61, 0.45, 0.25);
+            const foliage = mat(0x789486, 0.9, 0);
+
+            // Walkway through the gateway
+            box(g, 1.65, 0.045, 3.2,
+                0, 0.2375, 0, stone, i);
+
+            for (const side of [-1, 1]) {
+                box(g, 0.035, 0.012, 3.2,
+                    side * 0.80, 0.266, 0,
+                    brass, i);
+            }
+
+            // Architectural gateway columns
+            for (const side of [-1, 1]) {
+                const px = side * 0.88;
+
+                box(g, 0.38, 0.10, 0.52,
+                    px, 0.265, -0.40, forest, i);
+
+                box(g, 0.32, 0.06, 0.44,
+                    px, 0.345, -0.40, brass, i);
+
+                box(g, 0.24, 1.30, 0.32,
+                    px, 1.025, -0.40, forest, i);
+
+                box(g, 0.32, 0.08, 0.40,
+                    px, 1.635, -0.40, brass, i);
+            }
+
+            // Rounded architectural arch
+            mesh(g,
+                new T.TorusGeometry(
+                    0.88, 0.12, 12, 48, Math.PI
+                ),
+                forest,
+                0, 1.675, -0.40, i
+            );
+
+            // Decorative brass arch trim
+            mesh(g,
+                new T.TorusGeometry(
+                    0.88, 0.035, 8, 48, Math.PI
+                ),
+                brass,
+                0, 1.675, -0.275, i
+            );
+
+            // Entrance steps
+            for (let step = 0; step < 3; step++) {
+                const h = 0.06 + step * 0.055;
+                const z = 1.43 - step * 0.36;
+
+                box(g,
+                    1.65 - step * 0.12,
+                    h, 0.35,
+                    0, 0.26 + h / 2, z,
+                    ivory, i
+                );
+
+                box(g,
+                    1.65 - step * 0.12,
+                    0.025, 0.025,
+                    0, 0.26 + h - 0.0125,
+                    z + 0.17, brass, i
+                );
+            }
+
+            // Decorative planters
+            for (const side of [-1, 1]) {
+                const px = side * 1.65;
+
+                cylinder(g, 0.23, 0.30,
+                    px, 0.365, 0.65, wood, i);
+
+                cylinder(g, 0.24, 0.045,
+                    px, 0.515, 0.65, brass, i);
+
+                ball(g, 0.24,
+                    px, 0.76, 0.65, foliage, i);
+
+                ball(g, 0.16,
+                    px - 0.13, 0.65, 0.72, mint, i);
+
+                ball(g, 0.17,
+                    px + 0.13, 0.67, 0.61, foliage, i);
+            }
+        }
+// Numbered signs are illustrative labels, not project screenshots.
         const c2 = document.createElement('canvas'); c2.width = 256; c2.height = 128; const ctx = c2.getContext('2d'); ctx.fillStyle = '#20382d'; ctx.fillRect(0, 0, 256, 128); ctx.fillStyle = '#f1ede4'; ctx.font = 'bold 72px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i).padStart(2, '0'), 128, 91);
         const tex = track(new T.CanvasTexture(c2)); tex.colorSpace = T.SRGBColorSpace;
         const sign = mesh(g, new T.PlaneGeometry(.85, .43), track(new T.MeshBasicMaterial({ map: tex, toneMapped: false, side: T.DoubleSide })), 0, .36, 2.12, i); sign.rotation.x = -.35;
