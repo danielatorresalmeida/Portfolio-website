@@ -257,52 +257,28 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
     }
 }
 
-/* Distant lightning, without full-screen flashes */
-
-#viewport[data-weather="storm"]::before {
-    content: "";
+/* Distance-based lightning; single localized fade, no full-screen flash. */
+#viewport .storm-lightning {
     position: absolute;
-
-    top: 5%;
-    right: 12%;
-
-    width: 20%;
-    height: 35%;
-
     pointer-events: none;
     z-index: 1;
-
+    transform: translate(-50%, -10%) rotate(var(--bolt-rotation, 0deg)) scaleX(var(--bolt-mirror, 1));
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260'%3E%3Cg fill='none' stroke='%23c8dcff' stroke-linejoin='round'%3E%3Cpath stroke-width='3' d='M120 0L91 56L112 78L68 142L86 158L42 248'/%3E%3Cpath stroke-width='1.5' d='M91 56L53 79L29 125M68 142L126 165L143 216M112 78L155 100L177 142'/%3E%3C/g%3E%3C/svg%3E");
-
     background-repeat: no-repeat;
     background-position: center;
     background-size: contain;
-
-    filter: drop-shadow(0 0 9px #a5bfff);
-
+    filter: drop-shadow(0 0 var(--bolt-glow, 4px) rgba(168,196,255,.8));
     opacity: 0;
-
-    animation: portfolio-lightning 14s linear infinite;
+    animation: portfolio-lightning-strike 820ms ease-out both;
 }
-
-@keyframes portfolio-lightning {
-    0%, 8%, 24%, 100% {
-        opacity: 0;
-    }
-
-    15% {
-        opacity: .65;
-    }
+@keyframes portfolio-lightning-strike {
+    0% { opacity: 0; }
+    8% { opacity: var(--bolt-opacity, .6); }
+    35% { opacity: calc(var(--bolt-opacity, .6) * .35); }
+    100% { opacity: 0; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-    #viewport[data-weather="storm"]::before {
-        display: none;
-    }
-
-    #viewport[data-weather="storm"]::after {
-        animation: none !important;
-    }
+    #viewport .storm-lightning { display: none; animation: none !important; }
 }
 /* Optional weather audio */
 .weather-audio-controls { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.4rem; }
@@ -310,7 +286,7 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 #weather-audio-toggle[aria-pressed="true"] { background:#d7b980; color:#172c24; }
 #weather-audio-volume { width:82px; accent-color:#d7b980; }
 #weather-audio-level { font-size:.75rem; min-width:3ch; font-variant-numeric:tabular-nums; }
-/* Wind-driven precipitation: leave the lightning animation intact. */
+/* Wind-driven precipitation. */
 #viewport { overflow: hidden; }
 #viewport[data-weather="rain"]::after,
 #viewport[data-weather="storm"]::after,
