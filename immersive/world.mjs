@@ -517,6 +517,107 @@ function createWorld(T) {
         for (const k of blackSlots) key(.095, .1, .4, (k - 5.5) * .18, 1.18, .76, dark, whiteNotes[k] + 1);
         for (const x of [-1, 1]) for (const z of [-.4, .4]) box(g, .13, .8, .13, x, .4, z, wood, i);
         box(g, 1.2, .15, .58, 0, .55, 1.72, wood, i); box(g, .75, .4, .06, 0, 1.46, -.35, ivory, i);
+
+        // Music room refinement
+        if (i === 0) {
+            const pianoWood = mat(0x594333, 0.65, 0);
+            const brass = mat(0xc3a36b, 0.4, 0.3);
+
+            // Upright cabinet
+            box(g, 2.55, 0.68, 0.22,
+                0, 1.51, -0.50, dark, i);
+
+            box(g, 2.65, 0.09, 0.30,
+                0, 1.89, -0.50, pianoWood, i);
+
+            // Decorative cabinet trim
+            box(g, 2.35, 0.025, 0.025,
+                0, 1.79, -0.375, brass, i);
+
+            // Keyboard side panels
+            for (const side of [-1, 1]) {
+                box(g, 0.10, 0.16, 0.85,
+                    side * 1.23, 1.10, 0.98,
+                    pianoWood, i);
+            }
+
+            // Bench legs
+            for (const bx of [-0.45, 0.45]) {
+                for (const bz of [1.55, 1.89]) {
+                    box(g, 0.10, 0.26, 0.10,
+                        bx, 0.35, bz, pianoWood, i);
+                }
+            }
+
+            // Brass pedals
+            for (const px of [-0.17, 0, 0.17]) {
+                box(g, 0.10, 0.045, 0.26,
+                    px, 0.26, 0.73, brass, i);
+            }
+
+            // Procedural sheet music
+            const sheet = document.createElement('canvas');
+            sheet.width = 512;
+            sheet.height = 256;
+
+            const ctx = sheet.getContext('2d');
+
+            ctx.fillStyle = '#f5efdf';
+            ctx.fillRect(0, 0, 512, 256);
+
+            ctx.fillStyle = '#20382d';
+            ctx.textAlign = 'center';
+            ctx.font = '22px Georgia';
+            ctx.fillText('Music & Logic', 256, 28);
+
+            ctx.strokeStyle = '#35463a';
+            ctx.lineWidth = 2;
+
+            for (const row of [65, 150]) {
+                for (let staff = 0; staff < 5; staff++) {
+                    const y = row + staff * 10;
+
+                    ctx.beginPath();
+                    ctx.moveTo(30, y);
+                    ctx.lineTo(482, y);
+                    ctx.stroke();
+                }
+
+                for (let n = 0; n < 7; n++) {
+                    const nx = 60 + n * 60;
+                    const ny = row + (n % 5) * 5 + 15;
+
+                    ctx.beginPath();
+                    ctx.ellipse(nx, ny, 7, 5,
+                        -0.35, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(nx + 6, ny);
+                    ctx.lineTo(nx + 6, ny - 23);
+                    ctx.stroke();
+                }
+            }
+
+            const sheetTexture = track(
+                new T.CanvasTexture(sheet)
+            );
+
+            sheetTexture.colorSpace = T.SRGBColorSpace;
+
+            const sheetMaterial = track(
+                new T.MeshBasicMaterial({
+                    map: sheetTexture,
+                    toneMapped: false
+                })
+            );
+
+            mesh(g,
+                new T.PlaneGeometry(0.68, 0.34),
+                sheetMaterial,
+                0, 1.46, -0.315
+            );
+        }
     }
     function paintTerminal() {
         if (!terminalCanvas) return;
