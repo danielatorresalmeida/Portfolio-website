@@ -771,6 +771,23 @@ const weatherNames = {
     storm: ['Thunderstorm', 'Trovoada'], fog: ['Fog', 'Nevoeiro'], snow: ['Snow', 'Neve']
 };
 let currentWeather = 'clear';
+// Wind readings exist only in memory and use the existing weather request.
+let liveWind = null;
+const simulatedWind = {
+    clear: [5,270], partly: [9,270], cloudy: [13,270],
+    rain: [18,300], storm: [38,300], fog: [2,270], snow: [7,300]
+};
+function getWeatherWind() {
+    return weatherMode.value === 'real' && solarLocation && liveWind
+        ? liveWind : simulatedWind[currentWeather] || simulatedWind.clear;
+}
+function setLiveWind(speed, direction) {
+    const next = Number.isFinite(speed) && Number.isFinite(direction)
+        ? [Math.max(0, Math.min(120,speed)), ((direction % 360)+360)%360] : null;
+    if (JSON.stringify(next) === JSON.stringify(liveWind)) return;
+    liveWind = next;
+    world?.refreshWeather();
+}
 let weatherRequest = null;
 let weatherRequestKey = '';
 let weatherLastKey = '';
@@ -796,6 +813,7 @@ function syncWeatherLocation() {
         weatherRequest = null;
         weatherRequestKey = '';
         weatherLastKey = '';
+        setLiveWind(null, null);
         weatherCredit.hidden = true;
         if (weatherMode.value === 'real') {
             solarLabel(weatherStatus, 'Enable location first', 'Ativa primeiro a localização');
@@ -816,10 +834,10 @@ function syncWeatherLocation() {
     const newLocation = weatherLastKey !== key;
     weatherLastKey = key;
     weatherLastTime = Date.now();
-    if (newLocation) changeWeather('clear');
+    if (newLocation) { setLiveWind(null, null); changeWeather('clear'); }
     weatherCredit.hidden = true;
     solarLabel(weatherStatus, 'Loading weather...', 'A consultar meteorologia...');
-    const query = new URLSearchParams({latitude: String(solarLocation.latitude), longitude: String(solarLocation.longitude), current: 'weather_code'});
+    const query = new URLSearchParams({latitude: String(solarLocation.latitude), longitude: String(solarLocation.longitude), current: 'weather_code,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'kmh'});
     const timeout = setTimeout(() => request.abort(), 10000);
     fetch('https://api.open-meteo.com/v1/forecast?' + query, {signal: request.signal, credentials: 'omit', referrerPolicy: 'no-referrer'})
         .then(response => { if (!response.ok) throw Error('Weather unavailable'); return response.json(); })
@@ -827,14 +845,14 @@ function syncWeatherLocation() {
             if (weatherRequest !== request || weatherMode.value !== 'real') return;
             const kind = weatherFromCode(data.current?.weather_code);
             if (!kind) throw Error('Unknown weather code');
-            changeWeather(kind);
+            changeWeather(kind); setLiveWind(data.current?.wind_speed_10m, data.current?.wind_direction_10m);
             weatherCredit.hidden = false;
             solarLabel(weatherStatus, 'Local weather: ' + weatherNames[kind][0], 'Tempo local: ' + weatherNames[kind][1]);
         })
         .catch(() => {
             if (weatherRequest !== request) return;
             solarLabel(weatherStatus, 'Weather unavailable - clear fallback', 'Meteorologia indisponível - céu limpo');
-            changeWeather('clear');
+            setLiveWind(null, null); changeWeather('clear');
         })
         .finally(() => { clearTimeout(timeout); if (weatherRequest === request) { weatherRequest = null; weatherRequestKey = ''; } });
 }
@@ -1239,7 +1257,35 @@ function createWorld(T) {
     weatherSky.position.z = -100;
     weatherSky.frustumCulled = false;
     weatherSky.renderOrder = -100;
-    camera.add(weatherSky); skyMaterial.fog = false;
+        camera.add(weatherSky);
+    // Wind-driven cloud layer: tiled texture, separate from the sky.
+    const cloudCanvas = document.createElement('canvas');
+    cloudCanvas.width = 1024;
+    cloudCanvas.height = 512;
+    const cloudCtx = cloudCanvas.getContext('2d');
+    const cloudTexture = track(new T.CanvasTexture(cloudCanvas));
+    cloudTexture.colorSpace = T.SRGBColorSpace;
+    cloudTexture.wrapS = T.RepeatWrapping;
+    const cloudMaterial = track(new T.MeshBasicMaterial({
+        map: cloudTexture, transparent: true, depthWrite: false,
+        toneMapped: false, fog: false
+    }));
+    const cloudLayer = new T.Mesh(track(new T.PlaneGeometry(2,2)), cloudMaterial);
+    cloudLayer.position.z = -97;
+    cloudLayer.frustumCulled = false;
+    cloudLayer.renderOrder = -90;
+    cloudLayer.visible = false;
+    camera.add(cloudLayer);
+    let cloudWind = 0;
+    function updateWindVisuals(kind) {
+        const [speed, direction] = getWeatherWind();
+        const lateral = -Math.sin(direction * Math.PI / 180);
+        cloudWind = lateral * Math.min(speed,70) * 0.00055;
+        mount.style.setProperty('--weather-wind-skew', `${Math.max(-18,Math.min(18,lateral*speed*0.35))}deg`);
+        const baseline = kind === 'storm' ? .34 : kind === 'snow' ? 5 : .85;
+        const factor = Math.max(.65, Math.min(1.7, 0.85 + speed/65));
+        mount.style.setProperty('--weather-wind-duration', `${(baseline/factor).toFixed(2)}s`);
+    } skyMaterial.fog = false;
     let lastSky = '';
     const weatherProfiles = {
         clear: [1,1,1,0], partly: [.82,1.04,.84,4], cloudy: [.35,1.18,.18,16],
@@ -1271,6 +1317,7 @@ function createWorld(T) {
         nightStars.visible = nightStars.visible && (kind === 'clear' || kind === 'partly');
         starMaterial.opacity = kind === 'partly' ? .35 : .75;
         mount.dataset.weather = kind;
+        updateWindVisuals(kind);
         const key = `${kind}:${actualDay}:${visualDay}`;
         if (key === lastSky) return;
         lastSky = key;
@@ -1286,19 +1333,25 @@ function createWorld(T) {
         gradient.addColorStop(1,colors[1]);
         skyCtx.fillStyle = gradient;
         skyCtx.fillRect(0,0,1024,512);
+        cloudCtx.clearRect(0,0,1024,512);
+        cloudLayer.visible = clouds > 0;
         for (let i=0;i<clouds;i++) {
-            const x = (137 + i*239) % 1150 - 60;
+            const x = (137 + i*239) % 1024;
             const y = 30 + (i*71)%195;
-            skyCtx.save();
-            skyCtx.translate(x,y);
-            skyCtx.scale(1.9,.55);
-            const cloud = skyCtx.createRadialGradient(0,0,8,0,0,105);
+            for (const shift of [-1024,0,1024]) {
+            cloudCtx.save();
+            cloudCtx.translate(x+shift,y);
+            cloudCtx.scale(1.9,.55);
+            const cloud = cloudCtx.createRadialGradient(0,0,8,0,0,105);
             cloud.addColorStop(0, visualDay ? (severe ? (kind === 'storm' ? 'rgba(24,33,49,.85)' : 'rgba(105,119,132,.42)') : 'rgba(255,255,255,.84)') : 'rgba(117,137,160,.38)');
             cloud.addColorStop(1,'rgba(125,145,165,0)');
-            skyCtx.fillStyle = cloud;
-            skyCtx.fillRect(-105,-105,210,210);
-            skyCtx.restore();
+            cloudCtx.fillStyle = cloud;
+            cloudCtx.fillRect(-105,-105,210,210);
+            cloudCtx.restore();
+            }
         }
+        cloudTexture.needsUpdate = true;
+        
         if (kind === 'fog') {
             const haze = skyCtx.createLinearGradient(0,180,0,512);
             haze.addColorStop(0,'rgba(200,211,216,0)');
@@ -1310,6 +1363,7 @@ function createWorld(T) {
     function refreshWeather() { applyAtmosphere(); schedule(); }
 
     function updateStarField() {
+        cloudLayer.scale.set((camera.right-camera.left)/(2*camera.zoom), (camera.top-camera.bottom)/(2*camera.zoom), 1);
         if (scene.fog === atmosphericFog) {
             const proximity = T.MathUtils.clamp(
                 (camera.zoom - 1.25) / 3, 0, 1
@@ -2553,5 +2607,15 @@ else {
     renderer.shadowMap.autoUpdate = false; setAtmosphere(...readEnvironment());
     renderer.shadowMap.needsUpdate = true;
     resize(); focus(-1); refreshAPI();
-    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
+    // At most ten extra frames per second, with no shadow-map refresh.
+    let previousCloudTick = performance.now();
+    const cloudTimer = setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min(.2, (now - previousCloudTick)/1000);
+        previousCloudTick = now;
+        if (disposed || document.hidden || reduced.matches || !cloudLayer.visible || Math.abs(cloudWind) < .00001) return;
+        cloudTexture.offset.x = ((cloudTexture.offset.x - cloudWind*dt)%1+1)%1;
+        schedule();
+    }, 100);
+    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; clearInterval(cloudTimer); cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
 }

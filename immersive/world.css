@@ -310,3 +310,14 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 #weather-audio-toggle[aria-pressed="true"] { background:#d7b980; color:#172c24; }
 #weather-audio-volume { width:82px; accent-color:#d7b980; }
 #weather-audio-level { font-size:.75rem; min-width:3ch; font-variant-numeric:tabular-nums; }
+/* Wind-driven precipitation: leave the lightning animation intact. */
+#viewport { overflow: hidden; }
+#viewport[data-weather="rain"]::after,
+#viewport[data-weather="storm"]::after,
+#viewport[data-weather="snow"]::after {
+    transform: scale(1.20) skewX(var(--weather-wind-skew, 0deg));
+    animation-duration: var(--weather-wind-duration, .85s);
+}
+@media (prefers-reduced-motion: reduce) {
+    #viewport[data-weather]::after { animation: none !important; }
+}
