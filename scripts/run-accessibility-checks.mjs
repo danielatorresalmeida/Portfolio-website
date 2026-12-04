@@ -6,6 +6,7 @@ const PAGES = [
   { name: "portfolio-home", path: "/" },
   { name: "resume-site", path: "/resume-site-only/" },
   { name: "demo-requests-draft", path: "/demos/" },
+  { name: "immersive-entry", path: "/immersive/" },
 ];
 
 const AXE_OPTIONS = {
