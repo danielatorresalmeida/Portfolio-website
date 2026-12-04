@@ -397,8 +397,14 @@ function createWorld(T) {
         const obj = mesh(g, new T.CylinderGeometry(r, r, d.length(), 8), m, ...A.add(B).multiplyScalar(.5).toArray(), i);
         obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return obj;
     };
-    const base = mat(0xb8b69e);
-    cylinder(scene, 10.6, .42, 0, -.23, 0, base);
+    const base = mat(0xe0ddce, 0.85, 0);
+    const baseEdge = mat(0x52665a, 0.7, 0);
+    const baseTrim = mat(0xb79a61, 0.45, 0.25);
+
+    // Architectural foundation
+    cylinder(scene, 10.65, 0.18, 0, -0.62, 0, baseEdge);
+    cylinder(scene, 10.70, 0.08, 0, -0.49, 0, baseTrim);
+    cylinder(scene, 10.60, 0.42, 0, -0.23, 0, base);
     cylinder(scene, 2.1, .2, 0, .08, 0, dark);
     for (let i = 0; i < 5; i++)cylinder(scene, .09, .4, (i - 2) * .4, .36, 0, gold);
     // Ambient lighting
