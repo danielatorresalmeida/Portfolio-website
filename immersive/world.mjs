@@ -507,7 +507,7 @@ function createWorld(T){
  });
  let angle=.65,goalAngle=.65,target=new T.Vector3(),goal=new T.Vector3(),zoom=1,goalZoom=1,raf=0,disposed=false,lastTime=0;
  const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
- const clampZoom=z=>T.MathUtils.clamp(z,.75,4.5);
+ const clampZoom = z => T.MathUtils.clamp(z, .45, 10);
  function zoomBy(factor){goalZoom=clampZoom(goalZoom*factor);schedule()}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  function draw(now){
@@ -524,7 +524,7 @@ function createWorld(T){
  }
  function schedule(){if(!disposed&&!raf)raf=requestAnimationFrame(draw)}
  function focus(i){
-  if(i<0){goal.set(0,.35,0);goalZoom=1;goalAngle=angle+wrapAngle(.65-angle)}else{goal.copy(centers[i]);goalZoom=2.4;goalAngle=angle+wrapAngle(Math.atan2(-centers[i].x,-centers[i].z)+.35-angle)}
+  if(i<0){goal.set(0,.35,0);goalZoom=1.25;goalAngle=angle+wrapAngle(.65-angle)}else{goal.copy(centers[i]);goalZoom=2.4;goalAngle=angle+wrapAngle(Math.atan2(-centers[i].x,-centers[i].z)+.35-angle)}
   markers.forEach((m,j)=>m.scale.setScalar(j===i?1.65:1));schedule();
  }
  function resize(){const w=mount.clientWidth,h=mount.clientHeight;if(!w||!h)return;const aspect=w/h,half=Math.max(12.7,12.7/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;renderer.setSize(w,h,false);schedule()}
