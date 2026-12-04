@@ -950,6 +950,240 @@ function createWorld(T) {
 
     scene.add(artificialLight);
 
+    // Architectural night environment
+
+    // Lightweight decorative star field
+    const starPositions = [];
+
+    let starSeed = 42;
+
+    function starRandom() {
+        starSeed = (starSeed * 1664525 + 1013904223) >>> 0;
+        return starSeed / 4294967296;
+    }
+
+    for (let i = 0; i < 180; i++) {
+        starPositions.push(
+            starRandom() * 2 - 1,
+            starRandom() * 2 - 1,
+            0
+        );
+    }
+
+    const starGeometry = track(
+        new T.BufferGeometry()
+    );
+
+    starGeometry.setAttribute(
+        'position',
+        new T.Float32BufferAttribute(starPositions, 3)
+    );
+
+    const starMaterial = track(
+        new T.PointsMaterial({
+            color: 0xe0e9fa,
+            size: 1.6,
+            sizeAttenuation: false,
+            transparent: true,
+            opacity: 0.75,
+            depthWrite: false,
+            toneMapped: false
+        })
+    );
+
+    const nightStars = new T.Points(
+        starGeometry, starMaterial
+    );
+
+    nightStars.position.z = -90;
+    nightStars.frustumCulled = false;
+    nightStars.visible = false;
+
+    scene.add(camera);
+    camera.add(nightStars);
+
+    function updateStarField() {
+        nightStars.scale.set(
+            (camera.right - camera.left) / (2 * camera.zoom),
+            (camera.top - camera.bottom) / (2 * camera.zoom),
+            1
+        );
+    }
+
+    // Shared architectural lamp materials
+    const lampMetal = mat(0x35473d, 0.55, 0.15);
+    const lampBrass = mat(0xb79a61, 0.45, 0.25);
+
+    const lampGlass = track(
+        new T.MeshStandardMaterial({
+            color: 0xe0ddce,
+            emissive: 0xffc66d,
+            emissiveIntensity: 0,
+            roughness: 0.55
+        })
+    );
+
+    // Two lamps along each radial path
+    const lampPositions = [];
+
+    for (let i = 0; i < chapters.length; i++) {
+        const a =
+            i / chapters.length * Math.PI * 2
+            - Math.PI / 2;
+
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+
+        for (const side of [-1, 1]) {
+            lampPositions.push({
+                x: dx * 3.85 - dz * 0.60 * side,
+                z: dz * 3.85 + dx * 0.60 * side
+            });
+        }
+    }
+
+    function lampInstances(geometry, material, height) {
+        const instances = new T.InstancedMesh(
+            track(geometry),
+            material,
+            lampPositions.length
+        );
+
+        const matrix = new T.Matrix4();
+
+        lampPositions.forEach((p, index) => {
+            matrix.makeTranslation(
+                p.x, height, p.z
+            );
+
+            instances.setMatrixAt(index, matrix);
+        });
+
+        instances.instanceMatrix.needsUpdate = true;
+
+        instances.castShadow = false;
+        instances.receiveShadow = true;
+
+        scene.add(instances);
+
+        return instances;
+    }
+
+    // Lamp foundations
+    lampInstances(
+        new T.CylinderGeometry(0.13, 0.16, 0.09, 16),
+        lampBrass,
+        0.045
+    );
+
+    // Lamp posts
+    lampInstances(
+        new T.CylinderGeometry(0.055, 0.075, 0.44, 16),
+        lampMetal,
+        0.30
+    );
+
+    // Light-emitting lanterns
+    lampInstances(
+        new T.CylinderGeometry(0.115, 0.115, 0.18, 16),
+        lampGlass,
+        0.59
+    );
+
+    // Decorative lamp caps
+    lampInstances(
+        new T.CylinderGeometry(0.13, 0.13, 0.065, 16),
+        lampBrass,
+        0.71
+    );
+
+    // Procedural warm pools of light
+    const glowCanvas = document.createElement('canvas');
+
+    glowCanvas.width = 128;
+    glowCanvas.height = 128;
+
+    const glowCtx = glowCanvas.getContext('2d');
+
+    const glowGradient = glowCtx.createRadialGradient(
+        64, 64, 0,
+        64, 64, 64
+    );
+
+    glowGradient.addColorStop(
+        0, 'rgba(255,215,145,0.70)'
+    );
+
+    glowGradient.addColorStop(
+        0.35, 'rgba(255,205,120,0.35)'
+    );
+
+    glowGradient.addColorStop(
+        1, 'rgba(255,190,90,0)'
+    );
+
+    glowCtx.fillStyle = glowGradient;
+    glowCtx.fillRect(0, 0, 128, 128);
+
+    const glowTexture = track(
+        new T.CanvasTexture(glowCanvas)
+    );
+
+    glowTexture.colorSpace = T.SRGBColorSpace;
+
+    const glowMaterial = track(
+        new T.MeshBasicMaterial({
+            map: glowTexture,
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false,
+            opacity: 0
+        })
+    );
+
+    const glowGeometry = new T.PlaneGeometry(
+        1.50, 1.50
+    );
+
+    glowGeometry.rotateX(-Math.PI / 2);
+
+    const pathGlows = lampInstances(
+        glowGeometry,
+        glowMaterial,
+        0.105
+    );
+
+    pathGlows.receiveShadow = false;
+    pathGlows.visible = false;
+
+    function updateNightEnvironment(
+        actualDay, visualDay, intensity
+    ) {
+        nightStars.visible = !actualDay && !visualDay;
+
+        const lampsOn = !actualDay || !visualDay;
+
+        lampGlass.color.setHex(
+            lampsOn ? 0xffdeb0 : 0xe0ddce
+        );
+
+        const strength = !actualDay && visualDay
+            ? 1.8
+            : actualDay && !visualDay
+                ? 0.65
+                : 1.4;
+
+        lampGlass.emissiveIntensity =
+            lampsOn ? strength * intensity : 0;
+
+        pathGlows.visible = lampsOn;
+
+        glowMaterial.opacity = lampsOn
+            ? Math.min(1, strength * 0.50 * intensity)
+            : 0;
+    }
+
+
     function setAtmosphere(mode, minute, brightness, solar = solarWindow(new Date(), null)) {
         if (!Number.isFinite(minute)) return;
 
@@ -1095,7 +1329,7 @@ const azimuth = T.MathUtils.degToRad(
 
         sun.intensity *= intensity;
         ambient.intensity *= intensity;
-        artificialLight.intensity *= intensity;
+        artificialLight.intensity *= intensity; updateNightEnvironment(actualDay, visualDay, intensity);
 
         // The celestial body reflects the simulated time
         celestialBody.position
@@ -1926,7 +2160,7 @@ else {
         const moving = target.distanceTo(goal) > .008 || Math.abs(zoom - goalZoom) > .002 || Math.abs(wrapAngle(goalAngle - angle)) > .002;
         if (!moving) { target.copy(goal); zoom = goalZoom; angle = goalAngle; lastTime = 0 }
         syncAtmosphere(now); camera.zoom = zoom; camera.updateProjectionMatrix();
-        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateAPIVisual(); renderer.render(scene, camera);
+        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); updateAPIVisual(); renderer.render(scene, camera);
         let keysMoving = false; for (const key of pianoKeys.values()) { if (key.until) { if (now >= key.until) { key.obj.material = key.material; key.obj.position.y = key.y; key.until = 0; schedule() } else keysMoving = true } }
         if (moving || keysMoving) schedule();
     }
