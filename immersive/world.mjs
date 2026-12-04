@@ -1011,8 +1011,182 @@ else if (i === 3) {
             }
         }
 else if (i === 4) { architecture(g, i) }
-        else if (i === 5) { piano(g, i); for (const a of [-1.65, 1.65]) { box(g, .55, 2, .6, a, 1.1, -.65, wood, i); for (let k = 0; k < 4; k++)for (let b = 0; b < 3; b++)box(g, .12, .28, .4, a + (b - 1) * .15, .4 + k * .42, -.62, b === 1 ? gold : ivory, i) } }
-        else { for (const a of [-1, 1]) box(g, .25, 2.5, .4, a, 1.3, 0, dark, i); box(g, 2.25, .28, .4, 0, 2.55, 0, gold, i); box(g, 1.7, .12, 2, 0, .28, .9, ivory, i); for (let k = 0; k < 3; k++)box(g, 1.4 - k * .3, .12, .33, 0, .36 + k * .12, 1.5 - k * .35, gold, i) }
+        else if (i === 5) {
+            // OPUS classical music library
+            const walnut = mat(0x795b43, 0.75, 0);
+            const darkWood = mat(0x49392d, 0.8, 0);
+            const brass = mat(0xb79a61, 0.45, 0.25);
+
+            const bookMaterials = [
+                ivory,
+                dark,
+                gold,
+                mint,
+                mat(0x85635b, 0.85, 0)
+            ];
+
+            // Two architectural bookshelves
+            for (const sx of [-1.52, 1.52]) {
+                box(g, 0.70, 1.85, 0.08,
+                    sx, 1.14, -1.02, darkWood, i);
+
+                for (const side of [-1, 1]) {
+                    box(g, 0.075, 1.85, 0.70,
+                        sx + side * 0.35,
+                        1.14, -0.72, walnut, i);
+                }
+
+                // Shelf boards and music volumes
+                for (let row = 0; row < 4; row++) {
+                    const shelfY = 0.29 + row * 0.43;
+
+                    box(g, 0.70, 0.06, 0.70,
+                        sx, shelfY, -0.72, walnut, i);
+
+                    for (let book = 0; book < 5; book++) {
+                        const h = 0.24 + (book % 3) * 0.035;
+                        const bx = sx + (book - 2) * 0.122;
+                        const by = shelfY + 0.03 + h / 2;
+
+                        box(g, 0.105, h, 0.43,
+                            bx, by, -0.65,
+                            bookMaterials[(book + row) % 5], i);
+
+                        // Decorative spine lettering
+                        box(g, 0.075, 0.018, 0.008,
+                            bx, by - h * 0.25,
+                            -0.431, brass, i);
+                    }
+                }
+
+                // Upper cornice
+                box(g, 0.82, 0.10, 0.78,
+                    sx, 2.095, -0.72, walnut, i);
+
+                box(g, 0.82, 0.025, 0.025,
+                    sx, 2.05, -0.32, brass, i);
+            }
+
+            // Central catalogue desk
+            box(g, 1.85, 0.13, 1.0,
+                0, 0.78, 0.40, walnut, i);
+
+            for (const lx of [-0.80, 0.80]) {
+                for (const lz of [0.02, 0.78]) {
+                    box(g, 0.10, 0.50, 0.10,
+                        lx, 0.465, lz, darkWood, i);
+                }
+            }
+
+            // Digital catalogue monitor
+            box(g, 0.65, 0.06, 0.36,
+                0, 0.875, 0.16, dark, i);
+
+            box(g, 0.13, 0.27, 0.13,
+                0, 1.025, 0.12, dark, i);
+
+            box(g, 1.40, 0.77, 0.14,
+                0, 1.52, 0.12, dark, i);
+
+            // Procedural OPUS display
+            const opusCanvas = document.createElement('canvas');
+            opusCanvas.width = 768;
+            opusCanvas.height = 384;
+
+            const ctx = opusCanvas.getContext('2d');
+
+            ctx.fillStyle = '#f1ede4';
+            ctx.fillRect(0, 0, 768, 384);
+
+            ctx.fillStyle = '#20382d';
+            ctx.textAlign = 'center';
+            ctx.font = '110px Georgia';
+            ctx.fillText('OPUS', 384, 145);
+
+            ctx.strokeStyle = '#b79a61';
+            ctx.lineWidth = 3;
+
+            for (let staff = 0; staff < 5; staff++) {
+                const y = 205 + staff * 18;
+
+                ctx.beginPath();
+                ctx.moveTo(100, y);
+                ctx.lineTo(668, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#20382d';
+            ctx.strokeStyle = '#20382d';
+            ctx.lineWidth = 4;
+
+            for (let n = 0; n < 7; n++) {
+                const nx = 135 + n * 82;
+                const ny = 250 + (n % 4) * 9;
+
+                ctx.beginPath();
+                ctx.ellipse(nx, ny, 11, 8,
+                    -0.35, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(nx + 9, ny);
+                ctx.lineTo(nx + 9, ny - 48);
+                ctx.stroke();
+            }
+
+            const opusTexture = track(
+                new T.CanvasTexture(opusCanvas)
+            );
+
+            opusTexture.colorSpace = T.SRGBColorSpace;
+
+            const opusMaterial = track(
+                new T.MeshBasicMaterial({
+                    map: opusTexture,
+                    toneMapped: false
+                })
+            );
+
+            mesh(g,
+                new T.PlaneGeometry(1.30, 0.65),
+                opusMaterial,
+                0, 1.52, 0.195, i
+            );
+
+            // Open music score on the desk
+            const leftPage = box(
+                g, 0.36, 0.035, 0.38,
+                -0.18, 0.87, 0.70, ivory, i
+            );
+
+            const rightPage = box(
+                g, 0.36, 0.035, 0.38,
+                0.18, 0.87, 0.70, ivory, i
+            );
+
+            leftPage.rotation.z = -0.08;
+            rightPage.rotation.z = 0.08;
+
+            for (const side of [-1, 1]) {
+                for (let staff = 0; staff < 5; staff++) {
+                    box(g, 0.25, 0.004, 0.007,
+                        side * 0.18, 0.91,
+                        0.60 + staff * 0.025, dark, i);
+                }
+            }
+
+            // Small reading bench
+            box(g, 0.95, 0.12, 0.48,
+                0, 0.54, 1.57, walnut, i);
+
+            for (const bx of [-0.36, 0.36]) {
+                for (const bz of [1.40, 1.74]) {
+                    box(g, 0.09, 0.265, 0.09,
+                        bx, 0.3475, bz, darkWood, i);
+                }
+            }
+        }
+else { for (const a of [-1, 1]) box(g, .25, 2.5, .4, a, 1.3, 0, dark, i); box(g, 2.25, .28, .4, 0, 2.55, 0, gold, i); box(g, 1.7, .12, 2, 0, .28, .9, ivory, i); for (let k = 0; k < 3; k++)box(g, 1.4 - k * .3, .12, .33, 0, .36 + k * .12, 1.5 - k * .35, gold, i) }
         // Numbered signs are illustrative labels, not project screenshots.
         const c2 = document.createElement('canvas'); c2.width = 256; c2.height = 128; const ctx = c2.getContext('2d'); ctx.fillStyle = '#20382d'; ctx.fillRect(0, 0, 256, 128); ctx.fillStyle = '#f1ede4'; ctx.font = 'bold 72px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i).padStart(2, '0'), 128, 91);
         const tex = track(new T.CanvasTexture(c2)); tex.colorSpace = T.SRGBColorSpace;
