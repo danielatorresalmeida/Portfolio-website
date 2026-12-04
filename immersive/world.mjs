@@ -405,8 +405,83 @@ function createWorld(T) {
     cylinder(scene, 10.65, 0.18, 0, -0.62, 0, baseEdge);
     cylinder(scene, 10.70, 0.08, 0, -0.49, 0, baseTrim);
     cylinder(scene, 10.60, 0.42, 0, -0.23, 0, base);
-    cylinder(scene, 2.1, .2, 0, .08, 0, dark);
-    for (let i = 0; i < 5; i++)cylinder(scene, .09, .4, (i - 2) * .4, .36, 0, gold);
+    // Circular pedestrian walkway
+    const ringStone = mat(0xcac5b2, 0.9, 0);
+
+    const ringBorder = mesh(
+        scene,
+        new T.RingGeometry(6.65, 7.65, 128),
+        baseTrim,
+        0, 0.025, 0
+    );
+
+    ringBorder.rotation.x = -Math.PI / 2;
+    ringBorder.castShadow = false;
+
+    const ringWalkway = mesh(
+        scene,
+        new T.RingGeometry(6.73, 7.57, 128),
+        ringStone,
+        0, 0.035, 0
+    );
+
+    ringWalkway.rotation.x = -Math.PI / 2;
+    ringWalkway.castShadow = false;
+
+    // Central architectural medallion
+    cylinder(scene, 2.10, 0.20, 0, 0.08, 0, dark);
+    cylinder(scene, 2.12, 0.055, 0, 0.195, 0, baseTrim);
+    cylinder(scene, 2.02, 0.05, 0, 0.225, 0, dark);
+
+    // Torres Almeida Digital identity
+    const brandCanvas = document.createElement('canvas');
+    brandCanvas.width = 1024;
+    brandCanvas.height = 1024;
+
+    const brandCtx = brandCanvas.getContext('2d');
+
+    brandCtx.strokeStyle = '#b79a61';
+    brandCtx.lineWidth = 5;
+    brandCtx.beginPath();
+    brandCtx.arc(512, 512, 470, 0, Math.PI * 2);
+    brandCtx.stroke();
+
+    brandCtx.textAlign = 'center';
+    brandCtx.fillStyle = '#f0e7d3';
+    brandCtx.font = '340px Georgia';
+    brandCtx.fillText('TA', 512, 540);
+
+    brandCtx.fillStyle = '#b79a61';
+    brandCtx.fillRect(300, 590, 424, 5);
+
+    brandCtx.font = '52px system-ui';
+    brandCtx.fillText('TORRES ALMEIDA', 512, 680);
+    brandCtx.font = '38px system-ui';
+    brandCtx.fillText('D I G I T A L', 512, 745);
+
+    const brandTexture = track(
+        new T.CanvasTexture(brandCanvas)
+    );
+
+    brandTexture.colorSpace = T.SRGBColorSpace;
+
+    const brandMaterial = track(
+        new T.MeshBasicMaterial({
+            map: brandTexture,
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false
+        })
+    );
+
+    const brandSign = mesh(
+        scene,
+        new T.PlaneGeometry(3.75, 3.75),
+        brandMaterial,
+        0, 0.253, 0
+    );
+
+    brandSign.rotation.x = -Math.PI / 2;
     // Ambient lighting
     scene.add(new T.HemisphereLight(0xfff8e8, 0x83978a, 1.8));
 
