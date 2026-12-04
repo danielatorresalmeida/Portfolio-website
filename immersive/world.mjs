@@ -671,6 +671,104 @@ function createWorld(T) {
             const original = id === 'database' ? mint : dark;
             const obj = id === 'database' ? cylinder(g, .43, .65, ...p, original, i) : box(g, .8, .8, .8, ...p, original, i);
             obj.userData.apiNode = id; apiNodes.set(id, { obj, original, activeMaterial, deniedMaterial });
+
+            // Backend infrastructure refinement
+            const [px, py, pz] = p;
+
+            const graphite = mat(0x35473d, 0.65, 0);
+            const metal = mat(0x9ca99e, 0.45, 0.15);
+
+            const led = track(
+                new T.MeshBasicMaterial({
+                    color: 0x9ad7a8,
+                    toneMapped: false
+                })
+            );
+
+            function detail(w, h, d, x, y, z, material) {
+                const part = box(
+                    g, w, h, d,
+                    px + x, py + y, pz + z,
+                    material, i
+                );
+
+                part.userData.apiNode = id;
+                return part;
+            }
+
+            if (id === 'client') {
+                // Client display and interface
+                detail(0.68, 0.51, 0.035,
+                    0, 0.08, 0.42, graphite);
+
+                detail(0.58, 0.40, 0.025,
+                    0, 0.08, 0.445, screen);
+
+                for (let row = 0; row < 3; row++) {
+                    detail(0.38, 0.025, 0.012,
+                        -0.035,
+                        0.18 - row * 0.10,
+                        0.465, mint);
+                }
+
+                detail(0.09, 0.025, 0.015,
+                    0.23, -0.24, 0.43, led);
+            }
+
+            if (id === 'api' || id === 'service') {
+                // Server rack ventilation and activity lights
+                for (let row = 0; row < 4; row++) {
+                    detail(0.68, 0.10, 0.035,
+                        0, 0.24 - row * 0.16,
+                        0.42, graphite);
+
+                    detail(0.05, 0.045, 0.018,
+                        0.25, 0.24 - row * 0.16,
+                        0.447, led);
+
+                    detail(0.36, 0.018, 0.018,
+                        -0.08, 0.24 - row * 0.16,
+                        0.447, metal);
+                }
+
+                // Rear ventilation
+                for (let row = 0; row < 5; row++) {
+                    detail(0.50, 0.025, 0.018,
+                        0, 0.22 - row * 0.105,
+                        -0.409, graphite);
+                }
+            }
+
+            if (id === 'api') {
+                // Support the elevated API node
+                detail(0.40, 0.735, 0.40,
+                    0, -0.7675, 0, metal);
+
+                detail(0.68, 0.065, 0.68,
+                    0, -1.1025, 0, graphite);
+            }
+
+            if (id === 'database') {
+                // Database cylinder bands
+                for (const offset of [-0.12, 0.12]) {
+                    const band = cylinder(
+                        g, 0.445, 0.035,
+                        px, py + offset, pz,
+                        gold, i
+                    );
+
+                    band.userData.apiNode = id;
+                }
+
+                const lid = cylinder(
+                    g, 0.39, 0.035,
+                    px, py + 0.33, pz,
+                    ivory, i
+                );
+
+                lid.userData.apiNode = id;
+            }
+
             const c = document.createElement('canvas'); c.width = 512; c.height = 128;
             const texture = track(new T.CanvasTexture(c)); texture.colorSpace = T.SRGBColorSpace;
             const material = track(new T.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
