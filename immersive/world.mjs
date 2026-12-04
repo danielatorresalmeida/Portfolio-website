@@ -847,8 +847,72 @@ else if (i === 2) {
             box(g, 0.48, 0.07, 0.33,
                 1.55, 0.25, 0.82, graphite, i);
         }
-else if (i === 3) { taskDisplay(g, i, 0, 1.6, 0, 2.75, 1.65); box(g, .58, .8, .55, 0, .5, 0, dark, i); for (let j = 0; j < 3; j++) { box(g, .48, .35, .4, (j - 1) * .8, .3, 1.05, ivory, i); box(g, .25, .05, .03, (j - 1) * .8, .35, 1.27, mint, i) } }
-        else if (i === 4) { architecture(g, i) }
+else if (i === 3) {
+            // Modern productivity workstation
+            const deskWood = mat(0xa48663, 0.75, 0);
+            const graphite = mat(0x35473d, 0.6, 0.05);
+            const metal = mat(0x9ca99e, 0.45, 0.2);
+
+            // Workstation desk
+            box(g, 3.20, 0.14, 1.65,
+                0, 0.63, 0.20, deskWood, i);
+
+            // Desk legs
+            for (const lx of [-1.40, 1.40]) {
+                for (const lz of [-0.45, 0.85]) {
+                    box(g, 0.12, 0.35, 0.12,
+                        lx, 0.39, lz, graphite, i);
+                }
+            }
+
+            // Preserve the interactive Task Manager
+            taskDisplay(g, i, 0, 1.6, 0, 2.75, 1.65);
+
+            // Monitor support
+            box(g, 0.75, 0.06, 0.45,
+                0, 0.73, 0, graphite, i);
+
+            box(g, 0.18, 0.15, 0.16,
+                0, 0.81, -0.10, metal, i);
+
+            // Compact keyboard
+            box(g, 1.32, 0.065, 0.40,
+                -0.65, 0.735, 0.75, graphite, i);
+
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 11; col++) {
+                    box(g, 0.09, 0.025, 0.075,
+                        -0.65 + (col - 5) * 0.11,
+                        0.78,
+                        0.62 + row * 0.10,
+                        ivory, i);
+                }
+            }
+
+            // Mouse
+            const mouse = ball(
+                g, 0.14, 0.18, 0.76, 0.76,
+                graphite, i
+            );
+
+            mouse.scale.set(0.65, 0.4, 1.0);
+
+            // Decorative task organisers
+            const organiserMaterials = [ivory, gold, mint];
+
+            for (let j = 0; j < 3; j++) {
+                box(g, 0.29, 0.13, 0.28,
+                    0.59 + j * 0.32,
+                    0.765, 0.77,
+                    organiserMaterials[j], i);
+
+                box(g, 0.18, 0.035, 0.012,
+                    0.59 + j * 0.32,
+                    0.78, 0.917,
+                    graphite, i);
+            }
+        }
+else if (i === 4) { architecture(g, i) }
         else if (i === 5) { piano(g, i); for (const a of [-1.65, 1.65]) { box(g, .55, 2, .6, a, 1.1, -.65, wood, i); for (let k = 0; k < 4; k++)for (let b = 0; b < 3; b++)box(g, .12, .28, .4, a + (b - 1) * .15, .4 + k * .42, -.62, b === 1 ? gold : ivory, i) } }
         else { for (const a of [-1, 1]) box(g, .25, 2.5, .4, a, 1.3, 0, dark, i); box(g, 2.25, .28, .4, 0, 2.55, 0, gold, i); box(g, 1.7, .12, 2, 0, .28, .9, ivory, i); for (let k = 0; k < 3; k++)box(g, 1.4 - k * .3, .12, .33, 0, .36 + k * .12, 1.5 - k * .35, gold, i) }
         // Numbered signs are illustrative labels, not project screenshots.
