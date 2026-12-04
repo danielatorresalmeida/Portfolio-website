@@ -13,12 +13,29 @@ const ROOT_FILES = new Set(['index.html', '404.html', 'style.css', 'script.js', 
 const PUBLIC_PREFIXES = ['assets/', 'home/', 'projects/', 'resume-site-only/', 'resume/shared/', 'resume/variants/'];
 const PUBLIC_EXTENSIONS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.png', '.jpg', '.jpeg',
   '.webp', '.avif', '.gif', '.ico', '.pdf', '.woff', '.woff2', '.ttf', '.otf', '.webmanifest', '.mp4', '.webm']);
+// Exact reviewed runtime paths; do not allow arbitrary files under these routes.
+export const IMMERSIVE_RUNTIME = Object.freeze([
+  "immersive/api-lab.mjs",
+  "immersive/index.html",
+  "immersive/interface-lab.mjs",
+  "immersive/playables.mjs",
+  "immersive/task-lab.mjs",
+  "immersive/world.css",
+  "immersive/world.mjs",
+  "journey/gallery.mjs",
+  "journey/index.html",
+  "journey/installations.mjs",
+  "journey/journey.css",
+  "journey/journey.mjs",
+  "journey/room.mjs",
+  "resume/data/base.mjs"
+]);
 const PRIVATE_PARTS = new Set(['ops', 'docs', 'tests', 'scripts', 'node_modules', 'coverage', 'secrets', 'private', 'credentials']);
 export function isPublicPath(relative) {
   if (typeof relative !== 'string' || relative.includes('\\') || relative.includes('\0')) return false;
   const parts = relative.split('/');
   if (parts.some(p => !p || p === '.' || p === '..' || PRIVATE_PARTS.has(p.toLowerCase()))) return false;
-  if (ROOT_FILES.has(relative)) return true;
+  if (ROOT_FILES.has(relative) || IMMERSIVE_RUNTIME.includes(relative)) return true;
   if (parts.some(p => p.startsWith('.'))) return false;
   // Demo request route is intentionally held back until publication approval.
   return PUBLIC_PREFIXES.some(prefix => relative.startsWith(prefix)) &&
@@ -42,7 +59,7 @@ export function stagePublicFiles(source, destination, tracked) {
     fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
     count++;
   }
-  for (const required of ['index.html', 'home/index.html', 'resume-site-only/index.html', 'projects/opus/index.html', 'style.css', 'script.js'])
+  for (const required of ['index.html', 'home/index.html', 'resume-site-only/index.html', 'projects/opus/index.html', 'style.css', 'script.js', ...IMMERSIVE_RUNTIME])
     if (!fs.existsSync(path.join(out, required))) throw Error('Missing required public route/asset: ' + required);
   return count;
 }
