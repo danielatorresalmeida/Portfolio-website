@@ -94,3 +94,113 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 .api-steps li[data-stage=waiting]{border-style:dashed}
 .api-lab [data-api-status]{font-weight:650;min-height:1.5em}
 .api-lab [data-api-result]{border-left:3px solid var(--gold)}
+
+
+/* Celestial environment controls */
+.environment-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+    padding: .35rem .7rem;
+    background: #172c24;
+    color: #f1ede4;
+    border: 1px solid #52665a;
+    border-radius: 6px;
+    font-size: .8rem;
+}
+
+.environment-controls select {
+    background: #233b31;
+    color: #f1ede4;
+    border: 1px solid #819483;
+    border-radius: 4px;
+    padding: .4rem;
+    min-height: 36px;
+    font: inherit;
+}
+
+.environment-controls input[type="range"] {
+    width: 110px;
+    min-height: 36px;
+    accent-color: #d7b980;
+    cursor: pointer;
+}
+
+.environment-controls :focus-visible {
+    outline: 2px solid #d7b980;
+    outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+    .environment-controls {
+        flex: 1 1 100%;
+    }
+
+    .environment-controls input[type="range"] {
+        flex: 1;
+        min-width: 80px;
+    }
+}
+
+/* Local clock environment controls */
+.environment-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+.environment-clock,
+.local-clock-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+.environment-clock input[type="time"] {
+    width: 110px;
+    min-height: 36px;
+    padding: .3rem;
+    color: #f1ede4;
+    background: #233b31;
+    border: 1px solid #819483;
+    border-radius: 4px;
+    color-scheme: dark;
+    font: inherit;
+}
+
+.local-clock-toggle {
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.local-clock-toggle input {
+    accent-color: #d7b980;
+}
+
+@media (max-width: 900px) {
+    .environment-controls {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+    }
+}
+
+/* Optional solar location */
+.solar-status {
+    color: #d7d9ca;
+    font-size: .75rem;
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+}
+
+.environment-controls #solar-location {
+    min-height: 36px;
+    font-size: .78rem;
+    padding: .35rem .6rem;
+}
+
+#solar-location[aria-pressed="true"] {
+    background: #d7b980;
+    color: #172c24;
+}

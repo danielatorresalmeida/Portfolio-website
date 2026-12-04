@@ -366,6 +366,400 @@ $('enter').addEventListener('click', async () => {
 });
 render();
 
+// Local clock atmosphere
+
+const environmentMode = $('light-mode');
+const environmentTime = $('environment-time');
+const localClock = $('local-clock');
+const lightBrightness = $('light-brightness');
+
+const environmentStorageKey =
+    'portfolio-immersive-atmosphere-v2';
+
+function localTimeString() {
+    const now = new Date();
+
+    return String(now.getHours()).padStart(2, '0')
+        + ':'
+        + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
+}
+
+try {
+    const saved = JSON.parse(
+        localStorage.getItem(environmentStorageKey) || '{}'
+    );
+
+    if (['auto', 'day', 'night'].includes(saved.mode)) {
+        environmentMode.value = saved.mode;
+    }
+
+    if (['soft', 'normal', 'bright'].includes(saved.brightness)) {
+        lightBrightness.value = saved.brightness;
+    }
+
+    localClock.checked = saved.automatic !== false;
+
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(saved.time || '')) {
+        environmentTime.value = saved.time;
+    }
+} catch {}
+
+// Optional solar geolocation
+
+let solarLocation = null;
+
+const solarButton = $('solar-location');
+const solarStatus = $('solar-status');
+
+const normalizeMinute = n =>
+    ((n % 1440) + 1440) % 1440;
+
+function solarLabel(element, en, pt) {
+    if (
+        element.dataset.en === en &&
+        element.dataset.pt === pt
+    ) return;
+
+    element.dataset.en = en;
+    element.dataset.pt = pt;
+    element.textContent = tr(en, pt);
+}
+
+function solarWindow(date, location) {
+    if (!location) {
+        return {
+            rise: 360,
+            duration: 720,
+            key: 'estimated'
+        };
+    }
+
+    const year = date.getFullYear();
+
+    const day = (
+        Date.UTC(year, date.getMonth(), date.getDate()) -
+        Date.UTC(year, 0, 1)
+    ) / 86400000 + 1;
+
+    const daysInYear = (
+        Date.UTC(year + 1, 0, 1) -
+        Date.UTC(year, 0, 1)
+    ) / 86400000;
+
+    const gamma =
+        2 * Math.PI / daysInYear * (day - 1);
+
+    // Approximate solar equation of time
+    const eqTime = 229.18 * (
+        0.000075
+        + 0.001868 * Math.cos(gamma)
+        - 0.032077 * Math.sin(gamma)
+        - 0.014615 * Math.cos(2 * gamma)
+        - 0.040849 * Math.sin(2 * gamma)
+    );
+
+    // Approximate solar declination
+    const decl =
+        0.006918
+        - 0.399912 * Math.cos(gamma)
+        + 0.070257 * Math.sin(gamma)
+        - 0.006758 * Math.cos(2 * gamma)
+        + 0.000907 * Math.sin(2 * gamma)
+        - 0.002697 * Math.cos(3 * gamma)
+        + 0.00148 * Math.sin(3 * gamma);
+
+    const rad = degrees =>
+        degrees * Math.PI / 180;
+
+    const lat = rad(location.latitude);
+
+    const denominator =
+        Math.cos(lat) * Math.cos(decl);
+
+    const cosHourAngle = (
+        Math.cos(rad(90.833)) -
+        Math.sin(lat) * Math.sin(decl)
+    ) / denominator;
+
+    let rise = 0;
+    let duration = 0;
+
+    // Polar night and midnight sun
+    if (cosHourAngle >= 1) {
+        duration = 0;
+    } else if (cosHourAngle <= -1) {
+        duration = 1440;
+    } else {
+        const hourAngle =
+            Math.acos(cosHourAngle) * 180 / Math.PI;
+
+        const solarNoon =
+            720 - 4 * location.longitude -
+            eqTime - date.getTimezoneOffset();
+
+        rise = normalizeMinute(
+            solarNoon - 4 * hourAngle
+        );
+
+        duration = 8 * hourAngle;
+    }
+
+    return {
+        rise,
+        duration,
+        key: [
+            year,
+            day,
+            rise.toFixed(2),
+            duration.toFixed(2)
+        ].join(':')
+    };
+}
+
+function solarPhase(minute, solar) {
+    const elapsed = normalizeMinute(
+        minute - solar.rise
+    );
+
+    if (solar.duration === 0) {
+        return {
+            actualDay: false,
+            progress: minute / 1440
+        };
+    }
+
+    if (solar.duration === 1440) {
+        return {
+            actualDay: true,
+            progress: minute / 1440
+        };
+    }
+
+    const actualDay = elapsed < solar.duration;
+
+    const progress = actualDay
+        ? elapsed / solar.duration
+        : (elapsed - solar.duration) /
+            (1440 - solar.duration);
+
+    return { actualDay, progress };
+}
+
+function formatSolarMinute(minute) {
+    const rounded = normalizeMinute(
+        Math.round(minute)
+    );
+
+    return String(
+        Math.floor(rounded / 60)
+    ).padStart(2, '0')
+        + ':'
+        + String(
+            rounded % 60
+        ).padStart(2, '0');
+}
+
+function showSolarTimes(solar) {
+    if (!solarLocation) return;
+
+    if (solar.duration === 0) {
+        solarLabel(
+            solarStatus,
+            'Polar night',
+            'Noite polar'
+        );
+
+        return;
+    }
+
+    if (solar.duration === 1440) {
+        solarLabel(
+            solarStatus,
+            'Midnight sun',
+            'Sol da meia-noite'
+        );
+
+        return;
+    }
+
+    const rise = formatSolarMinute(solar.rise);
+
+    const sunset = formatSolarMinute(
+        solar.rise + solar.duration
+    );
+
+    solarLabel(
+        solarStatus,
+        'Sunrise ' + rise + ' / Sunset ' + sunset,
+        'Nascer ' + rise + ' / Pôr do sol ' + sunset
+    );
+}
+
+solarButton.addEventListener('click', () => {
+
+    if (solarLocation) {
+        solarLocation = null;
+
+        solarButton.setAttribute(
+            'aria-pressed', 'false'
+        );
+
+        solarLabel(
+            solarButton,
+            'Use location',
+            'Usar localização'
+        );
+
+        solarLabel(
+            solarStatus,
+            'Estimated daylight',
+            'Horário solar estimado'
+        );
+
+        updateAtmosphere();
+        return;
+    }
+
+    if (!navigator.geolocation || !window.isSecureContext) {
+        solarLabel(
+            solarStatus,
+            'Location unavailable',
+            'Localização indisponível'
+        );
+
+        return;
+    }
+
+    solarButton.disabled = true;
+
+    solarLabel(
+        solarStatus,
+        'Requesting location...',
+        'A solicitar localização...'
+    );
+
+    navigator.geolocation.getCurrentPosition(
+        result => {
+            // Keep approximate coordinates in memory only
+            solarLocation = {
+                latitude: Math.round(
+                    result.coords.latitude * 10
+                ) / 10,
+
+                longitude: Math.round(
+                    result.coords.longitude * 10
+                ) / 10
+            };
+
+            solarButton.disabled = false;
+
+            solarButton.setAttribute(
+                'aria-pressed', 'true'
+            );
+
+            solarLabel(
+                solarButton,
+                'Disable location',
+                'Desativar localização'
+            );
+
+            updateAtmosphere();
+        },
+        () => {
+            solarButton.disabled = false;
+
+            solarLabel(
+                solarStatus,
+                'Location unavailable - estimated daylight',
+                'Localização indisponível - horário estimado'
+            );
+        },
+        {
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 600000
+        }
+    );
+});
+
+function readEnvironment() {
+    if (localClock.checked || !environmentTime.value) {
+        environmentTime.value = localTimeString();
+    }
+
+    const [hours, minutes] =
+        environmentTime.value.split(':').map(Number);
+
+    const solar = solarWindow(
+        new Date(),
+        solarLocation
+    );
+
+    showSolarTimes(solar);
+
+    return [
+        environmentMode.value,
+        hours * 60 + minutes,
+        lightBrightness.value,
+        solar
+    ];
+}
+
+function saveEnvironment() {
+    try {
+        localStorage.setItem(
+            environmentStorageKey,
+            JSON.stringify({
+                mode: environmentMode.value,
+                brightness: lightBrightness.value,
+                automatic: localClock.checked,
+                time: environmentTime.value
+            })
+        );
+    } catch {}
+}
+
+function updateAtmosphere() {
+    const settings = readEnvironment();
+
+    world?.setAtmosphere(...settings);
+}
+
+function environmentChanged() {
+    updateAtmosphere();
+    saveEnvironment();
+}
+
+environmentMode.addEventListener(
+    'change', environmentChanged
+);
+
+lightBrightness.addEventListener(
+    'change', environmentChanged
+);
+
+localClock.addEventListener(
+    'change', environmentChanged
+);
+
+environmentTime.addEventListener('change', () => {
+    localClock.checked = false;
+    environmentChanged();
+});
+
+setInterval(() => {
+    if (localClock.checked && !document.hidden) {
+        updateAtmosphere();
+    }
+}, 1000);
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && localClock.checked) {
+        updateAtmosphere();
+    }
+});
+
+readEnvironment();
 function createWorld(T) {
     const mount = $('viewport'), renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = T.SRGBColorSpace;
@@ -483,7 +877,7 @@ function createWorld(T) {
 
     brandSign.rotation.x = -Math.PI / 2;
     // Ambient lighting
-    scene.add(new T.HemisphereLight(0xfff8e8, 0x83978a, 1.8));
+    const ambient = new T.HemisphereLight(0xfff8e8, 0x83978a, 1.8); scene.add(ambient);
 
     // Main directional lighting
     const sun = new T.DirectionalLight(0xffe9c8, 2.5);
@@ -506,6 +900,221 @@ function createWorld(T) {
     sun.shadow.normalBias = 0.025;
 
     scene.add(sun);
+
+    // Celestial lighting system
+    sun.shadow.camera.left = -16;
+    sun.shadow.camera.right = 16;
+    sun.shadow.camera.top = 16;
+    sun.shadow.camera.bottom = -16;
+    sun.shadow.camera.far = 60;
+    sun.shadow.camera.updateProjectionMatrix();
+
+    const celestialMaterial = track(
+        new T.MeshBasicMaterial({
+            color: 0xffd477,
+            toneMapped: false
+        })
+    );
+
+    const celestialBody = mesh(
+        scene,
+        new T.SphereGeometry(0.52, 32, 24),
+        celestialMaterial,
+        0, 0, 0
+    );
+
+    celestialBody.castShadow = false;
+    celestialBody.receiveShadow = false;
+
+    // Reactive celestial navigation
+
+    let atmosphereMode = 'auto';
+    let atmosphereMinute = -1;
+    let atmosphereBrightness = 'normal'; let atmosphereSolar = solarWindow(new Date(), null);
+
+    let celestialOffset = 0;
+    let renderedOffset = 0;
+    let lastCameraAngle = 0.65;
+    let lastLightUpdate = 0;
+
+    const celestialFollow = -0.90;
+    const shadowUpdateInterval = 1000 / 24;
+
+    // Artificial fill lighting without extra shadow maps
+    const artificialLight = new T.DirectionalLight(
+        0xffe6bc, 0
+    );
+
+    artificialLight.position.set(6, 12, 8);
+    artificialLight.castShadow = false;
+
+    scene.add(artificialLight);
+
+    function setAtmosphere(mode, minute, brightness, solar = solarWindow(new Date(), null)) {
+        if (!Number.isFinite(minute)) return;
+
+        if (
+            mode === atmosphereMode &&
+            minute === atmosphereMinute &&
+            brightness === atmosphereBrightness && solar.key === atmosphereSolar.key) return;
+
+        atmosphereMode = mode;
+        atmosphereMinute = minute;
+        atmosphereBrightness = brightness; atmosphereSolar = solar;
+
+        applyAtmosphere();
+
+        renderedOffset = celestialOffset;
+        lastLightUpdate = performance.now();
+
+        schedule();
+    }
+
+    function syncAtmosphere(now) {
+        const delta = wrapAngle(
+            angle - lastCameraAngle
+        );
+
+        lastCameraAngle = angle;
+
+        if (!reduced.matches) {
+            celestialOffset = wrapAngle(
+                celestialOffset + delta * celestialFollow
+            );
+        }
+
+        const difference = Math.abs(
+            wrapAngle(celestialOffset - renderedOffset)
+        );
+
+        if (difference < 0.000001) return;
+
+        const finished = Math.abs(
+            wrapAngle(goalAngle - angle)
+        ) < 0.002;
+
+        if (
+            !finished &&
+            now - lastLightUpdate < shadowUpdateInterval
+        ) return;
+
+        applyAtmosphere();
+
+        renderedOffset = celestialOffset;
+        lastLightUpdate = now;
+    }
+
+    function applyAtmosphere() {
+        const minute = atmosphereMinute;
+
+        const { actualDay, progress } =
+            solarPhase(minute, atmosphereSolar);
+
+        const visualDay =
+            atmosphereMode === 'auto'
+                ? actualDay
+                : atmosphereMode === 'day';
+const azimuth = T.MathUtils.degToRad(
+            -130 + progress * 180 +
+            (actualDay ? 0 : 180)
+        ) + celestialOffset;
+
+        const elevation = T.MathUtils.degToRad(
+            T.MathUtils.clamp(
+                20 + 30 * Math.sin(progress * Math.PI)
+                + 6 * Math.sin(celestialOffset),
+                12,
+                65
+            )
+        );
+
+        const direction = new T.Vector3(
+            Math.cos(elevation) * Math.sin(azimuth),
+            Math.sin(elevation),
+            Math.cos(elevation) * Math.cos(azimuth)
+        );
+
+        const intensity =
+            atmosphereBrightness === 'soft' ? 0.80 :
+            atmosphereBrightness === 'bright' ? 1.20 : 1;
+
+        sun.position.copy(direction).multiplyScalar(25);
+
+        sun.color.setHex(
+            actualDay ? 0xffe9c8 : 0xb9cfff
+        );
+
+        artificialLight.intensity = 0;
+
+        if (actualDay && visualDay) {
+            // Natural daylight
+            scene.background.setHex(0xe5e2d6);
+
+            sun.intensity = 2.5;
+            ambient.intensity = 1.8;
+
+            ambient.color.setHex(0xfff8e8);
+            ambient.groundColor.setHex(0x83978a);
+
+        } else if (actualDay && !visualDay) {
+            // Filtered daylight, like closed curtains
+            scene.background.setHex(0x414a50);
+
+            sun.intensity = 0.48;
+            ambient.intensity = 0.85;
+
+            ambient.color.setHex(0xc0c9d1);
+            ambient.groundColor.setHex(0x49584e);
+
+            artificialLight.intensity = 0.10;
+
+        } else if (!actualDay && visualDay) {
+            // Warm artificial lighting at night
+            scene.background.setHex(0xc7c5b7);
+
+            sun.intensity = 0.65;
+            ambient.intensity = 1.8;
+
+            ambient.color.setHex(0xffebce);
+            ambient.groundColor.setHex(0x83978a);
+
+            artificialLight.intensity = 1.4;
+
+        } else {
+            // Natural moonlight
+            scene.background.setHex(0x172638);
+
+            sun.intensity = 0.95;
+            ambient.intensity = 1.15;
+
+            ambient.color.setHex(0x91abd8);
+            ambient.groundColor.setHex(0x344653);
+
+            artificialLight.intensity = 0.18;
+        }
+
+        sun.intensity *= intensity;
+        ambient.intensity *= intensity;
+        artificialLight.intensity *= intensity;
+
+        // The celestial body reflects the simulated time
+        celestialBody.position
+            .copy(direction)
+            .multiplyScalar(13);
+
+        celestialBody.scale.setScalar(
+            actualDay ? 1 : 0.82
+        );
+
+        celestialMaterial.color.setHex(
+            actualDay
+                ? (visualDay ? 0xffd477 : 0xc9a96e)
+                : 0xe0e9fa
+        );
+
+        renderer.shadowMap.needsUpdate = true;
+    }
+
     function piano(g, i) {
         box(g, 2.55, .35, 1.25, 0, 1, .03, dark, i);
         box(g, 2.55, .2, .88, 0, .96, .98, wood, i);
@@ -1313,10 +1922,10 @@ else {
         raf = 0; if (disposed) return;
         const dt = lastTime ? Math.min(50, now - lastTime) : 16.67; lastTime = now;
         const blend = reduced.matches ? 1 : 1 - Math.exp(-dt / 145);
-        target.lerp(goal, blend); zoom += (goalZoom - zoom) * blend; angle += wrapAngle(goalAngle - angle) * blend;
+        target.lerp(goal, blend); zoom += (goalZoom - zoom) * blend; angle += wrapAngle(goalAngle - angle) * (reduced.matches ? 1 : 1 - Math.exp(-dt / 85));
         const moving = target.distanceTo(goal) > .008 || Math.abs(zoom - goalZoom) > .002 || Math.abs(wrapAngle(goalAngle - angle)) > .002;
         if (!moving) { target.copy(goal); zoom = goalZoom; angle = goalAngle; lastTime = 0 }
-        camera.zoom = zoom; camera.updateProjectionMatrix();
+        syncAtmosphere(now); camera.zoom = zoom; camera.updateProjectionMatrix();
         camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateAPIVisual(); renderer.render(scene, camera);
         let keysMoving = false; for (const key of pianoKeys.values()) { if (key.until) { if (now >= key.until) { key.obj.material = key.material; key.obj.position.y = key.y; key.until = 0; schedule() } else keysMoving = true } }
         if (moving || keysMoving) schedule();
@@ -1390,8 +1999,8 @@ else {
     function wheel(e) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? mount.clientHeight : 1; zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY * factor, -180, 180) * .0025)) }
     canvas.addEventListener('mousedown', suppressMiddle); canvas.addEventListener('auxclick', suppressMiddle);
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('webglcontextlost', lost);
-    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.autoUpdate = false; setAtmosphere(...readEnvironment());
     renderer.shadowMap.needsUpdate = true;
     resize(); focus(-1); refreshAPI();
-    return { focus, zoomBy, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
+    return { focus, zoomBy, setAtmosphere, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { disposed = true; cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
 }
