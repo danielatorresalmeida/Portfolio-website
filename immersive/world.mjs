@@ -1317,7 +1317,7 @@ function createWorld(T) {
         nightStars.visible = nightStars.visible && (kind === 'clear' || kind === 'partly');
         starMaterial.opacity = kind === 'partly' ? .35 : .75;
         mount.dataset.weather = kind;
-        updateWindVisuals(kind);
+        updateWindVisuals(kind); updateWetSurfaces(kind, actualDay, visualDay);
         const key = `${kind}:${actualDay}:${visualDay}`;
         if (key === lastSky) return;
         lastSky = key;
@@ -1525,6 +1525,201 @@ function createWorld(T) {
 
     pathGlows.receiveShadow = false;
     pathGlows.visible = false;
+
+    // Weather-responsive ground materials
+
+    const dryBaseColor = base.color.clone();
+    const dryPathColor = ringStone.color.clone();
+
+    const wetBaseColor = new T.Color(0x929d95);
+    const wetPathColor = new T.Color(0x89958e);
+
+    let lastSurfaceState = '';
+
+    const puddleMaterial = track(
+        new T.MeshStandardMaterial({
+            color: 0x718994,
+            roughness: 0.14,
+            metalness: 0.15,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false
+        })
+    );
+
+    const puddleGeometry = track(
+        new T.CircleGeometry(1, 32)
+    );
+
+    puddleGeometry.rotateX(-Math.PI / 2);
+
+    const puddles = new T.Group();
+    scene.add(puddles);
+
+    const puddleSizes = [];
+
+    const reflectionMaterial = track(
+        new T.MeshBasicMaterial({
+            map: glowTexture,
+            color: 0xffd69a,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            toneMapped: false
+        })
+    );
+
+    const reflectionGeometry = track(
+        new T.PlaneGeometry(1, 1)
+    );
+
+    reflectionGeometry.rotateX(-Math.PI / 2);
+
+    const wetReflections = new T.Group();
+    scene.add(wetReflections);
+
+    for (let i = 0; i < chapters.length; i++) {
+
+        const a =
+            i / chapters.length * Math.PI * 2
+            - Math.PI / 2;
+
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+
+        // Irregular puddles inside each radial path
+        for (let j = 0; j < 3; j++) {
+
+            const distance = 2.65 + j * 0.70;
+
+            const lateral =
+                Math.sin(i * 2.4 + j) * 0.10;
+
+            const puddle = new T.Mesh(
+                puddleGeometry,
+                puddleMaterial
+            );
+
+            puddle.position.set(
+                dx * distance - dz * lateral,
+                0.097,
+                dz * distance + dx * lateral
+            );
+
+            puddle.rotation.y =
+                Math.atan2(dx, dz);
+
+            const width =
+                0.13 + (i + j) % 3 * 0.025;
+
+            const length =
+                0.24 + (i * 3 + j) % 4 * 0.04;
+
+            puddle.scale.set(width, 1, length);
+
+            puddle.receiveShadow = true;
+            puddle.castShadow = false;
+
+            puddles.add(puddle);
+
+            puddleSizes.push({
+                mesh: puddle,
+                width,
+                length
+            });
+        }
+
+        // Warm reflection near the pathway lamps
+        for (const side of [-1, 1]) {
+
+            const reflection = new T.Mesh(
+                reflectionGeometry,
+                reflectionMaterial
+            );
+
+            reflection.position.set(
+                dx * 3.85 - dz * side * 0.15,
+                0.101,
+                dz * 3.85 + dx * side * 0.15
+            );
+
+            reflection.rotation.y =
+                Math.atan2(dx, dz);
+
+            reflection.scale.set(0.20, 1, 0.85);
+
+            reflection.castShadow = false;
+            reflection.receiveShadow = false;
+            reflection.renderOrder = 2;
+
+            wetReflections.add(reflection);
+        }
+    }
+
+    puddles.visible = false;
+    wetReflections.visible = false;
+
+    function updateWetSurfaces(
+        kind, actualDay, visualDay
+    ) {
+        const wetness =
+            kind === 'storm' ? 1 :
+            kind === 'rain' ? 0.72 :
+            kind === 'fog' ? 0.18 : 0;
+
+        const state = [
+            kind, actualDay, visualDay,
+            glowMaterial.opacity
+        ].join(':');
+
+        if (state === lastSurfaceState) return;
+
+        lastSurfaceState = state;
+
+        base.color.copy(dryBaseColor)
+            .lerp(wetBaseColor, wetness);
+
+        ringStone.color.copy(dryPathColor)
+            .lerp(wetPathColor, wetness);
+
+        base.roughness =
+            0.85 - wetness * 0.40;
+
+        ringStone.roughness =
+            0.90 - wetness * 0.65;
+
+        ringStone.metalness =
+            wetness * 0.08;
+
+        const rainy =
+            kind === 'rain' || kind === 'storm';
+
+        puddles.visible = rainy;
+
+        puddleMaterial.opacity =
+            kind === 'storm' ? 0.78 : 0.55;
+
+        const puddleScale =
+            kind === 'storm' ? 1.28 : 0.85;
+
+        for (const p of puddleSizes) {
+            p.mesh.scale.set(
+                p.width * puddleScale,
+                1,
+                p.length * puddleScale
+            );
+        }
+
+        // Stylised reflections only when lamps are lit
+        const lampsOn = !actualDay || !visualDay;
+
+        wetReflections.visible =
+            rainy && lampsOn;
+
+        reflectionMaterial.opacity =
+            wetness * glowMaterial.opacity * 0.85;
+    }
+
 
     function updateNightEnvironment(
         actualDay, visualDay, intensity
@@ -2013,7 +2208,7 @@ const azimuth = T.MathUtils.degToRad(
         const pathLength = Math.hypot(x, z);
         const pathAngle = Math.atan2(x, z);
 
-        const pathStone = mat(0xcac5b2, 0.9, 0);
+        const pathStone = ringStone;
 
         const pathBorder = box(
             scene, 0.84, 0.07, pathLength,
