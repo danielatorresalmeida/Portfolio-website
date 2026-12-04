@@ -718,8 +718,77 @@ function createWorld(T) {
         walkway.rotation.y = pathAngle;
         const marker = cylinder(g, .19, .22, 0, 2.95, 0, gold, i); markers.push(marker);
         if (i === 0) { piano(g, i) }
-        else if (i === 1) { box(g, 2.7, .18, 1.35, 0, .9, 0, wood, i); for (const a of [-1, 1]) box(g, .15, .78, .15, a, .45, -.4, dark, i); box(g, 1.7, 1.28, .65, 0, 1.68, -.24, ivory, i); terminal(g, i, 0, 1.68, .12, 1.4, .93); box(g, 1.52, .14, .55, 0, 1.08, .66, dark, i); for (let k = 0; k < 8; k++)box(g, .13, .06, .16, (k - 3.5) * .17, 1.19, .66, ivory, i) }
-        else if (i === 2) { labDisplay(g, i, -.45, 1.6, -.25, 2.4, 1.45, 'desktop'); box(g, .18, 1, .2, -.45, .7, -.25, dark, i); labDisplay(g, i, 1.05, .9, .35, .78, 1.1, 'tablet'); labDisplay(g, i, 1.55, .56, .85, .4, .7, 'mobile') }
+        else if (i === 1) {
+            // Retro programming workstation
+            const deskWood = mat(0x8b6c4e, 0.75, 0);
+            const computerCase = mat(0xd8d2bb, 0.85, 0);
+            const keyboardCase = mat(0x35473d, 0.7, 0);
+            const indicator = track(
+                new T.MeshBasicMaterial({ color: 0x86c99b })
+            );
+
+            // Desk and four supporting legs
+            box(g, 2.85, 0.18, 1.75,
+                0, 0.90, 0.10, deskWood, i);
+
+            for (const lx of [-1.22, 1.22]) {
+                for (const lz of [-0.48, 0.68]) {
+                    box(g, 0.14, 0.60, 0.14,
+                        lx, 0.515, lz, dark, i);
+                }
+            }
+
+            // Computer cabinet
+            box(g, 1.92, 1.30, 0.78,
+                0, 1.68, -0.34, computerCase, i);
+
+            box(g, 1.35, 0.10, 0.70,
+                0, 1.035, -0.34, keyboardCase, i);
+
+            // Preserve the interactive game screen
+            terminal(g, i, 0, 1.68, 0.12, 1.4, 0.93);
+
+            // Power indicator
+            box(g, 0.09, 0.035, 0.025,
+                0.72, 1.10, 0.075, indicator, i);
+
+            // Rear ventilation
+            for (let v = 0; v < 6; v++) {
+                box(g, 1.20, 0.025, 0.015,
+                    0, 1.42 + v * 0.09,
+                    -0.737, dark, i);
+            }
+
+            // Keyboard
+            box(g, 1.65, 0.12, 0.57,
+                0, 1.065, 0.65, keyboardCase, i);
+
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 10; col++) {
+                    box(g, 0.13, 0.045, 0.115,
+                        (col - 4.5) * 0.15,
+                        1.145,
+                        0.45 + row * 0.13,
+                        ivory, i);
+                }
+            }
+
+            // Space bar
+            box(g, 0.78, 0.045, 0.10,
+                0, 1.145, 0.83, ivory, i);
+
+            // Wooden stool
+            box(g, 0.85, 0.13, 0.58,
+                0, 0.55, 1.55, deskWood, i);
+
+            for (const sx of [-0.30, 0.30]) {
+                for (const sz of [1.35, 1.75]) {
+                    box(g, 0.09, 0.28, 0.09,
+                        sx, 0.35, sz, dark, i);
+                }
+            }
+        }
+else if (i === 2) { labDisplay(g, i, -.45, 1.6, -.25, 2.4, 1.45, 'desktop'); box(g, .18, 1, .2, -.45, .7, -.25, dark, i); labDisplay(g, i, 1.05, .9, .35, .78, 1.1, 'tablet'); labDisplay(g, i, 1.55, .56, .85, .4, .7, 'mobile') }
         else if (i === 3) { taskDisplay(g, i, 0, 1.6, 0, 2.75, 1.65); box(g, .58, .8, .55, 0, .5, 0, dark, i); for (let j = 0; j < 3; j++) { box(g, .48, .35, .4, (j - 1) * .8, .3, 1.05, ivory, i); box(g, .25, .05, .03, (j - 1) * .8, .35, 1.27, mint, i) } }
         else if (i === 4) { architecture(g, i) }
         else if (i === 5) { piano(g, i); for (const a of [-1.65, 1.65]) { box(g, .55, 2, .6, a, 1.1, -.65, wood, i); for (let k = 0; k < 4; k++)for (let b = 0; b < 3; b++)box(g, .12, .28, .4, a + (b - 1) * .15, .4 + k * .42, -.62, b === 1 ? gold : ivory, i) } }
