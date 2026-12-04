@@ -382,15 +382,15 @@ function createWorld(T) {
     let apiPacket = null, apiLabelLanguage = null; const apiNodes = new Map(), apiLabels = [];
     const keyHighlight = new T.MeshBasicMaterial({ color: 0xe2b86c, toneMapped: false }); resources.add(keyHighlight);
     const track = x => { resources.add(x); return x };
-    const mat = color => track(new T.MeshStandardMaterial({ color, roughness: .8 }));
-    const dark = mat(0x20382d), ivory = mat(0xf0e7d3), gold = mat(0xb79a61), wood = mat(0x795b43), screen = mat(0x183e43), mint = mat(0xb9d7bf);
+    const mat = (color, roughness = 0.8, metalness = 0) => track(new T.MeshStandardMaterial({ color, roughness, metalness }));
+    const dark = mat(0x20382d, 0.65, 0.05), ivory = mat(0xf0e7d3, 0.85, 0), gold = mat(0xb79a61, 0.35, 0.65), wood = mat(0x795b43, 0.85, 0), screen = mat(0x183e43, 0.25, 0.1), mint = mat(0xb9d7bf, 0.75, 0);
     const mesh = (g, geometry, material, x, y, z, index) => {
         const m = new T.Mesh(track(geometry), material); m.castShadow = material.isMeshStandardMaterial;
         m.receiveShadow = material.isMeshStandardMaterial; m.position.set(x, y, z); g.add(m);
         if (index !== undefined) { m.userData.index = index; hits.push(m) } return m;
     };
     const box = (g, w, h, d, x, y, z, m, i) => mesh(g, new T.BoxGeometry(w, h, d), m, x, y, z, i);
-    const cylinder = (g, r, h, x, y, z, m, i) => mesh(g, new T.CylinderGeometry(r, r, h, 24), m, x, y, z, i);
+    const cylinder = (g, r, h, x, y, z, m, i) => mesh(g, new T.CylinderGeometry(r, r, h, 64), m, x, y, z, i);
     const ball = (g, r, x, y, z, m, i) => mesh(g, new T.SphereGeometry(r, 12, 10), m, x, y, z, i);
     const line = (g, a, b, r, m, i) => {
         const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A);
