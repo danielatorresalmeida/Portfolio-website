@@ -304,3 +304,9 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
         animation: none !important;
     }
 }
+/* Optional weather audio */
+.weather-audio-controls { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.4rem; }
+.weather-audio-controls button { min-height:36px; font-size:.78rem; padding:.35rem .6rem; }
+#weather-audio-toggle[aria-pressed="true"] { background:#d7b980; color:#172c24; }
+#weather-audio-volume { width:82px; accent-color:#d7b980; }
+#weather-audio-level { font-size:.75rem; min-width:3ch; font-variant-numeric:tabular-nums; }
