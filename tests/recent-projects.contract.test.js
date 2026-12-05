@@ -24,7 +24,7 @@ describe('featured recent projects', () => {
     expect(tasks).not.toBeNull();
     expect(tasks.querySelector('a[href="https://danielatorresalmeida.github.io/gestor-tarefas-inteligente/"]')).not.toBeNull();
     expect(tasks.querySelector('[data-i18n="recent.tasks.note"]')).not.toBeNull();
-    expect(doc.querySelectorAll('#project-grid > .card').length).toBe(4);
+    expect(doc.querySelectorAll('#project-grid > .card').length).toBe(5);
   });
 
   it('keeps build-profile aware of the maintained featured fragment', () => {

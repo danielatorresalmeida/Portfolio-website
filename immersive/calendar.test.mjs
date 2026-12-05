@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {dateKey,parseDate,seasonFor,lunarPhase,liturgicalCalendar,culturalCalendar,easter,meteorWindow} from './calendar.mjs';
+const d=s=>parseDate(s), lit=(s,region='pt')=>liturgicalCalendar(d(s),region), event=(s,r)=>lit(s,r).event?.id;
+let count=0;const eq=(a,b)=>{assert.deepEqual(a,b);count++};
+for(const [date,id] of [['2026-04-05','easter'],['2027-03-28','easter'],['2028-04-16','easter'],['2027-02-10','ash'],['2027-03-21','palms'],['2027-03-25','supper'],['2027-03-26','cross'],['2027-03-27','holy-saturday'],['2027-04-05','annunciation'],['2027-05-09','ascension'],['2027-05-16','pentecost'],['2027-05-23','trinity'],['2027-05-27','corpus'],['2027-06-04','heart'],['2027-11-21','christ-king'],['2027-01-03','epiphany'],['2027-01-10','baptism'],['2026-12-08','immaculate'],['2027-05-13','fatima'],['2027-11-02','souls']])eq(event(date),id);
+eq(event('2027-05-06','general'),'ascension');eq(event('2027-01-06','general'),'epiphany');eq(event('2027-05-13','general'),undefined);
+for(const [date,w] of [['2026-11-28',0],['2026-11-29',1],['2026-12-04',1],['2026-12-06',2],['2026-12-13',3],['2026-12-20',4],['2026-12-24',4],['2026-12-25',0]])eq(lit(date).weeks,w);
+eq(event('2026-12-13'),'gaudete');eq(event('2027-03-07'),'laetare');eq(lit('2027-03-26').season.id,'triduum');eq(lit('2027-05-17').season.id,'ordinary');
+for(let m=1;m<=12;m++){const date=new Date(2027,m-1,15);const north=['winter','spring','summer','autumn'][Math.floor(m%12/3)],south=['summer','autumn','winter','spring'][Math.floor(m%12/3)];eq(seasonFor(date,38),north);eq(seasonFor(date,-35),south);eq(seasonFor(date,null,'auto','south'),south);eq(seasonFor(date,-35,'spring'),'spring');}
+eq(culturalCalendar(d('2026-12-24')).id,'christmas');eq(culturalCalendar(d('2026-12-31')).id,'new-year');eq(culturalCalendar(d('2027-06-13')).id,'popular');eq(culturalCalendar(d('2027-06-13'),'general'),null);eq(culturalCalendar(d('2027-03-28')).id,'easter');eq(culturalCalendar(d('2027-10-31')).id,'halloween');eq(meteorWindow(d('2027-08-12'))[0],'Perseids');eq(meteorWindow(d('2027-12-14'))[0],'Geminids');
+const epoch=new Date(Date.UTC(2000,0,6,18,14));eq(lunarPhase(epoch).illumination,0);assert.ok(lunarPhase(new Date(+epoch+29.530588853/2*86400000)).illumination>.999);count++;eq(dateKey(d('2028-02-29')),'2028-02-29');eq(dateKey(parseDate('2027-02-29',d('2027-02-28'))),'2027-02-28');
+for(let y=1900;y<=2099;y++){const e=easter(y),date=new Date(e*86400000);assert.equal(date.getUTCDay(),0);assert.ok(date.getUTCMonth()===2||date.getUTCMonth()===3);count++;}
+console.log(`PASS ${count} calendar assertions (${Intl.DateTimeFormat().resolvedOptions().timeZone})`);

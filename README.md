@@ -5,6 +5,17 @@ Personal portfolio website showcasing my work as a **Software Developer / Front-
 🌐 **Live portfolio:**  
 [danielatorresalmeida.github.io/Portfolio-website](https://danielatorresalmeida.github.io/Portfolio-website/)
 
+## Immersive redesign — development status
+
+The repository includes three complementary experiences: the professional portfolio, a seven-chapter reading journey and an interactive Three.js/WebGL world. The immersive redesign is undergoing local acceptance testing and is not claimed as published.
+
+- Shared bilingual profile and eight CV variants generated from one factual source.
+- Modular 3D environment with navigation, seasonal and astronomical controls, accessibility alternatives and failure recovery.
+- Local integration (4 December 2026): 29 standalone immersive test files and 56 Vitest tests passed; 34 HTML pages passed link validation. The npm audit reported zero known vulnerabilities at the time of testing. This is not a security certification.
+- Full browser, visual, GPU and deployment acceptance remains pending.
+
+Local development: open the repository root with VS Code Live Server, then use /home/, /journey/ or /immersive/. JavaScript modules must be served with a JavaScript MIME type.
+
 ## 🎼 Latest completed project: OPUS (November 2026)
 
 **[OPUS — Classical Music Library](https://github.com/danielatorresalmeida/opus-laravel)** is a completed Laravel/PHP/MySQL application developed during CESAE Digital. It includes a searchable composer-and-works catalogue, authentication, role-based permissions, favourites, image/PDF uploads, and selective Open Opus API import with duplicate checks and preservation of locally edited records.
@@ -96,7 +107,7 @@ Validate internal links and assets:
 npm run validate:links
 ```
 
-The GitHub Actions test workflow runs the test suite on **Node.js 18 and Node.js 20**, with additional accessibility, link validation, Selenium and visual regression checks on Node.js 20.
+The GitHub Actions test workflow runs the test suite on **Node.js 22 and Node.js 24**, with additional accessibility, link validation, Selenium and visual regression checks on Node.js 24.
 
 ## 🚀 Continuous Deployment
 

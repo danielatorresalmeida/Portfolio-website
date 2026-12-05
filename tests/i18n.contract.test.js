@@ -39,7 +39,7 @@ describe('shared factual content and i18n contract', () => {
         expect(text).toContain(lang === 'en' ? 'Sep 2026' : 'Set 2026');
         expect(text).not.toMatch(/\b(?:Present|Presente)\b|20%|30%|50%|10\+|fully secure|production ready/i);
         expect(text).toContain(lang === 'en' ? 'In progress: 22 Sep 2026' : 'Em curso: 22 set 2026');
-        expect(text).toContain(lang === 'en' ? 'merge pending' : 'merge pendente');
+        expect(text).not.toMatch(/merge pending|merge pendente/i); expect(profile.projects.devflow.demo).toBeNull();
         dom.window.close();
       }
     }
@@ -59,9 +59,9 @@ describe('shared factual content and i18n contract', () => {
       dom.window.close();
     }
   });
-  it('uses four selected portfolio projects in the agreed order and working CV language routes', () => {
+  it('uses five selected portfolio projects in the agreed order and working CV language routes', () => {
     const dom = new JSDOM(read('index.html')), document = dom.window.document;
-    expect([...document.querySelectorAll('#project-grid > .card h3')].map(e => e.textContent)).toEqual(['DevFlow Hub', 'Portfolio Website', 'To-Do List App', 'Penguin Fishing Game']);
+    expect([...document.querySelectorAll('#project-grid > .card h3')].map(e => e.textContent)).toEqual(['DevFlow Hub', 'CESAE Digital \u2014 Web Client (Group 2)', 'Portfolio Website', 'To-Do List App', 'Penguin Fishing Game']);
     const link = document.getElementById('contact-cv-link');
     expect(link.dataset.cvEn).toBe('./resume-site-only/?lang=en&download=1');
     expect(link.dataset.cvPt).toBe('./resume-site-only/?lang=pt-PT&download=1');

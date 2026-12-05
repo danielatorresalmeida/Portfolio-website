@@ -17,7 +17,7 @@ const node = (tag, key, en, pt, extra = '') => `<${tag} ${extra} ${put(key, en, 
 
 put('hero.kicker', profile.title.en, profile.title['pt-PT']);
 put('hero.title', profile.name, profile.name);
-put('hero.lead', 'I build web applications and APIs with PHP/Laravel, JavaScript, React/TypeScript and Java/Spring Boot, drawing on startup experience and completed CESAE projects.', 'Desenvolvo aplicações web e APIs com PHP/Laravel, JavaScript, React/TypeScript e Java/Spring Boot, com experiência numa startup e projetos concluídos no CESAE.');
+put('hero.lead', 'I build web applications and APIs with PHP/Laravel, JavaScript, React/TypeScript and Java/Spring Boot. My projects include a musical catalogue, task management and interactive 3D web interfaces, with automated testing and CI.', 'Desenvolvo aplicações web e APIs com PHP/Laravel, JavaScript, React/TypeScript e Java/Spring Boot. Os meus projetos incluem um catálogo musical, gestão de tarefas e interfaces web 3D interativas, com testes automatizados e CI.');
 put('hero.highlights.0.title', 'Recent project · OPUS', 'Projeto recente · OPUS');
 put('hero.highlights.0.text', 'Completed Laravel/MySQL classical music library with Open Opus API integration.', 'Biblioteca de música erudita concluída em Laravel/MySQL com integração da API Open Opus.');
 put('hero.highlights.1.title', 'Current training', 'Formação atual');
@@ -25,6 +25,11 @@ put('hero.highlights.1.text', 'CESAE Digital · Software Developer · 22 Septemb
 put('hero.highlights.2.title', 'Next step · 2027', 'Próxima etapa · 2027');
 put('hero.highlights.2.text', '400-hour FPCT internship: 1 March–20 May. Available for full-time Junior Developer roles from 21 May 2027.', 'FPCT de 400 horas: 1 de março a 20 de maio. Disponível para funções júnior a tempo inteiro a partir de 21 de maio de 2027.');
 doc.querySelector('.hero .cta').innerHTML = `<a class="btn btn-light" href="#projects" data-i18n="hero.cta.work">View Projects</a><a class="btn btn-ghost" href="./resume-site-only/" ${put('hero.cta.cv', 'View Resume / CV', 'Ver CV')}>View Resume / CV</a>`;
+
+put('portfolio.journey.nav', 'Explore the portfolio', 'Explorar o portefólio');
+const journeyLinks = `<nav class="portfolio-journey-links" aria-label="Explore the portfolio" ${'data-i18n-aria="portfolio.journey.nav"'}><a class="btn btn-ghost" href="./journey/" ${put('portfolio.journey.read','Read the development journey','Ler o percurso de desenvolvimento')}>Read the development journey</a><a class="btn btn-ghost" href="./immersive/" ${put('portfolio.journey.world','Explore the 3D world','Explorar o mundo 3D')}>Explore the 3D world</a></nav>`;
+doc.querySelector('.portfolio-journey-links')?.remove();
+doc.querySelector('.hero .cta').insertAdjacentHTML('afterend', journeyLinks);
 
 doc.querySelector('#main-nav').innerHTML = `<a href="#projects" ${put('nav.projects', 'Projects', 'Projetos')}>Projects</a><a href="#skills" ${put('nav.skills', 'Skills', 'Competências')}>Skills</a><a href="#about" ${put('nav.about', 'About', 'Sobre mim')}>About</a><a href="#experience" ${put('nav.experience', 'Experience', 'Experiência')}>Experience</a><a href="#contact" ${put('nav.contact', 'Contact', 'Contacto')}>Contact</a>`;
 doc.querySelector('.core-stack').id = 'skills';
@@ -49,6 +54,9 @@ doc.querySelector('#projects').innerHTML = `<div class="container">${node('h2', 
 
 doc.querySelector('#figma-designs').innerHTML = `<div class="container">${node('h2', 'figma.heading', 'UI/UX as a development complement', 'UI/UX como complemento ao desenvolvimento')}${node('p', 'figma.intro', 'I use UI/UX thinking and Figma to support interface structure, responsive layouts and usability decisions. The selected projects above show how those decisions translate into code.', 'Uso princípios de UI/UX e Figma para apoiar a estrutura das interfaces, layouts responsivos e decisões de usabilidade. Os projetos selecionados mostram como essas decisões se traduzem em código.', 'class="section-intro"')}</div>`;
 put('nav.figma', 'UI/UX', 'UI/UX');
+put('projects.intro', 'Explore recent Laravel and JavaScript projects alongside examples of full-stack development, responsive interfaces, teamwork and programming fundamentals.', 'Explora projetos recentes em Laravel e JavaScript, a par de exemplos de desenvolvimento Full-Stack, interfaces responsivas, trabalho em equipa e fundamentos de programação.');
+const initialProjectCount = Object.keys(profile.projects).length;
+doc.querySelector('#project-filter-results').textContent = `${initialProjectCount} projects shown`;
 doc.querySelector('#skills-by-project')?.remove();
 doc.querySelector('#selected-strengths')?.remove();
 doc.querySelector('#about').innerHTML = `<div class="container">${node('h2', 'about.heading', 'About', 'Sobre mim')}${node('p', 'about.story', profile.about.en, profile.about['pt-PT'], 'class="profile-story"')}</div>`;

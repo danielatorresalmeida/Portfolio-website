@@ -1,3 +1,26 @@
+import { STONE_SIZE, stonePixels, stoneUV } from './stone-surface.mjs';
+import { qualityMode, renderRatio, createQualityController, QUALITY_NAMES } from './graphics-quality.mjs';
+import { loadDependency } from './runtime-dependencies.mjs';
+import { translateText, setBilingualText, starName, projectImageAlt, positionSummary } from './localization.mjs';
+import { approximateLocation, locationKey, createRequestSlot, rememberZone } from './location-privacy.mjs';
+import { createWorldLifetime } from './world-lifetime.mjs';
+import { restoreFocus, translateAccessibleLabels } from './accessibility.mjs';
+import { plinthProfile } from './architectural-profile.mjs';
+import { renderDevflowGallery } from './project-gallery.mjs';
+import { renderProjectNotes } from './project-notes.mjs';
+import { cloudField, cloudPixels, CLOUD_WIDTH, CLOUD_HEIGHT } from './cloud-art.mjs';
+import { starField, planetVisibility, planets } from './night-sky.mjs';
+import { brightStars, catalogueAt, stellarVisibility, visibleAsterisms, asterisms, asterismPaths } from './stellar-catalogue.mjs';
+import { seasonalEvents, seasonalNames, upcomingSeasonalEvent, resolveSeason, seasonBasisNames } from './seasonal-events.mjs';
+import { deviceZone, validZone, clockStrings, simulationClock, offsetMinutes, clockAngles } from './civil-time.mjs';
+import { GALACTIC_SAMPLES, galacticAt, galacticOpacity } from './galactic-sky.mjs';
+import { skyBodies, skyProjection } from './sky-bodies.mjs';
+import { COMPASS_INNER, COMPASS_OUTER, COMPASS_SIZE, directionFromAzimuth, paintCompass } from './compass.mjs';
+import { NO_ECLIPSE, eclipseNames, validLocation, manualEclipse, eclipseKey, createAstronomy, eclipseLighting } from './astronomy.mjs';
+import { TEXTURE_SIZE, TEXTURE_SCALE, celestialStyle, celestialPixels } from './celestial-art.mjs';
+import { CAMERA_HEIGHT, CAMERA_DISTANCE, clampZoom, moveView, screenOffset, pointerGesture, navigationMode, twistDelta } from './camera-navigation.mjs';
+import { dateKey, parseDate, seasonNames, lunarPhase, liturgicalCalendar, culturalCalendar, meteorWindow } from './calendar.mjs';
+import { createCalendarScene } from './calendar-scene.mjs';
 import { profile, localize } from '../resume/data/base.mjs';
 import { whiteNotes, blackSlots, noteName, createInstrument, newFishingGame, castAt, gridSize } from './playables.mjs';
 import { devices, initialLab, changeLab, layoutFor, screenAction, drawLab } from './interface-lab.mjs';
@@ -7,7 +30,7 @@ let lab = initialLab();
 const chapters = [
     { id: 'music', label: ['Before Code', 'Antes do código'], text: ['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.', 'Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'], keys: [], color: 0x9c7d53 },
     { id: 'logic', label: ['Thinking in Logic', 'Pensar em lógica'], text: ['Rules, choices and program state: the foundations of a working application.', 'Regras, escolhas e estado: os fundamentos de uma aplicação funcional.'], keys: ['penguin'], color: 0x789486 },
-    { id: 'interfaces', label: ['Building for Users', 'Construir para os utilizadores'], text: ['Interfaces need to be usable, responsive and accessible.', 'As interfaces precisam de ser responsivas, acessíveis e fáceis de utilizar.'], keys: ['portfolio'], color: 0xa0ad91 },
+    { id: 'interfaces', label: ['Building for Users', 'Construir para os utilizadores'], text: ['Interfaces need to be usable, responsive and accessible.', 'As interfaces precisam de ser responsivas, acessíveis e fáceis de utilizar.'], keys: ['portfolio', 'webclient'], color: 0xa0ad91 },
     { id: 'interaction', label: ['Making Applications Interactive', 'Criar aplicações interativas'], text: ['Events, state and persistence connect an interface to user actions.', 'Eventos, estado e persistência ligam a interface às ações do utilizador.'], keys: ['tasks', 'todo'], color: 0x7899a4 },
     { id: 'backend', label: ['Behind the Interface', 'Para além da interface'], text: ['Explore the connection between clients, APIs, authorisation and data.', 'Explora a ligação entre clientes, APIs, autorização e dados.'], keys: ['devflow'], color: 0x918ba8 },
     { id: 'opus', label: ['Connecting Everything', 'Ligar todas as peças'], text: ['A classical music library connects music education with full-stack development.', 'Uma biblioteca de música erudita liga o ensino da música ao desenvolvimento full-stack.'], keys: ['opus'], color: 0xb79a61 },
@@ -16,7 +39,25 @@ const chapters = [
 const $ = id => document.getElementById(id);
 let lang = 'en'; try { if (localStorage.getItem('portfolio-language') === 'pt-PT') lang = 'pt-PT' } catch { }
 const tr = (en, pt) => lang === 'pt-PT' ? pt : en;
+let dragMode = 'pan';
+try { dragMode = navigationMode(localStorage.getItem('portfolio-navigation-mode')); } catch {}
 let selected = -1, world = null, loading = false, request = 0, detailOpen = false, readingOpen = false, lastDetailFocus = null, detailKind = 'chapter';
+let graphicsMode = 'auto';
+try { graphicsMode = qualityMode(localStorage.getItem('portfolio-graphics-quality')); } catch {}
+let graphicsTier = graphicsMode === 'auto' ? 'high' : graphicsMode;
+function syncGraphicsQuality(tier = graphicsTier) {
+    graphicsTier = tier;
+    $('graphics-quality').value = graphicsMode;
+    const [en,pt] = QUALITY_NAMES[tier];
+    const status = graphicsMode === 'auto' ? tr('Automatic · '+en,'Automática · '+pt) : tr(en,pt);
+    if ($('graphics-status').textContent !== status) $('graphics-status').textContent = status;
+}
+$('graphics-quality').addEventListener('change', e => {
+    graphicsMode = qualityMode(e.target.value);
+    try { localStorage.setItem('portfolio-graphics-quality',graphicsMode); } catch {}
+    if (world) world.setGraphicsQuality(graphicsMode);
+    else syncGraphicsQuality(graphicsMode === 'auto' ? 'high' : graphicsMode);
+});
 let apiRole = 'member', apiPlan = requestPlan(apiRole), apiIndex = -1, apiProgress = 0, apiRunning = false, apiRAF = 0;
 const apiReduced = matchMedia('(prefers-reduced-motion: reduce)');
 const apiRoleNames = { member: ['Project member', 'Membro do projeto'], viewer: ['Viewer · attempt to edit', 'Leitor · tentativa de alteração'], visitor: ['Non-member · attempt to read', 'Sem acesso · tentativa de leitura'], anonymous: ['Not signed in', 'Sem autenticação'] };
@@ -241,26 +282,21 @@ function chapterContent(c) {
     for (const key of c.keys) {
         const p = profile.projects[key]; if (!p) continue;
         const article = node('article'); article.className = 'project-evidence';
-        article.append(node('h3', p.name), node('p', localize(p.status, lang)), node('p', localize(p.short, lang)), node('p', p.stack.join(' · ')));
-        if (p.contribution) article.append(node('p', localize(p.contribution, lang)));
-        if (p.features?.length) { const ul = node('ul'); for (const f of p.features) ul.append(node('li', localize(f, lang))); article.append(ul) }
+        article.append(node('h3', p.name));
+        if(key==='devflow')article.append(node('p',tr('Full-stack workspace · development candidate','Workspace full-stack · versão de desenvolvimento')),node('p',tr('Projects, Kanban tasks, planning calendar, documents, role-based access and tracked work time. English and Portuguese, light and dark themes.','Projetos, tarefas Kanban, calendário de planeamento, documentos, permissões e registo de tempo. Português e inglês, temas claro e escuro.')),node('p',p.stack.join(' · ')));
+        else article.append(node('p', localize(p.status, lang)), node('p', localize(p.short, lang)), node('p', p.stack.join(' · ')));
+        if (key !== 'devflow' && p.contribution) article.append(node('p', localize(p.contribution, lang)));
+        if (key !== 'devflow' && p.features?.length) { const ul = node('ul'); for (const f of p.features) ul.append(node('li', localize(f, lang))); article.append(ul) }
         if (key === 'devflow') {
-            const evidence = node('div'); evidence.className = 'devflow-evidence';
-            evidence.append(node('h4', tr('Real application walkthrough', 'Aplicação real em funcionamento')), node('p', tr('Local PostgreSQL demo · Phase 2 · 20 September 2026. Captures are evidence, not a live deployment.', 'Demo local PostgreSQL · Fase 2 · 20 de setembro de 2026. Capturas reais, não uma instalação pública.')));
-            const screenshots = [['dashboard', ['Dashboard', 'Dashboard']], ['project', ['Project management', 'Gestão de projetos']], ['task', ['Task management', 'Gestão de tarefas']], ['viewer-access', ['Viewer permissions', 'Permissões de leitura']]];
-            const root = 'https://github.com/danielatorresalmeida/DevFlow_Hub/blob/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/screenshots/';
-            const raw = 'https://raw.githubusercontent.com/danielatorresalmeida/DevFlow_Hub/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/screenshots/';
-            const figure = node('figure'), img = node('img'), caption = node('figcaption'), fallback = external(tr('Open original evidence', 'Abrir evidência original'), root + 'dashboard.png');
-            img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; figure.append(img, caption, fallback);
-            const controls = node('div'); controls.className = 'lab-controls';
-            function choose(n) { const [id, label] = screenshots[n]; img.hidden = false; img.alt = tr(...label); img.src = raw + id + '.png'; caption.textContent = tr(...label); fallback.href = root + id + '.png'; for (const [i, b] of [...controls.children].entries()) b.setAttribute('aria-pressed', String(i === n)) }
-            img.addEventListener('error', () => { img.hidden = true }); screenshots.forEach(([, label], i) => controls.append(button(tr(...label), () => choose(i))));
-            evidence.append(controls, figure); choose(0);
-            evidence.append(node('p', tr('Phase 2 validation: 283 backend tests and 53 frontend tests; CI passed. Reviewer approval and integration are still pending.', 'Validação da Fase 2: 283 testes backend e 53 frontend; CI concluída com sucesso. Aprovação da revisão e integração ainda pendentes.')), external(tr('Local demo guide', 'Guia da demo local'), 'https://github.com/danielatorresalmeida/DevFlow_Hub/blob/0149c8dece62b7245ef59a320a5dc2cd1ca3cbb9/docs/DEMO.md'));
-            article.append(evidence);
-        } else if (p.image) { const img = node('img'); img.src = '../' + p.image; img.alt = p.alt; img.loading = 'lazy'; article.append(img) }
+            article.append(renderDevflowGallery(tr));
+        } else if (p.image) {
+            const img = node('img'); img.src = '../' + p.image; img.alt = projectImageAlt(key, p.alt, lang); img.loading = 'lazy';
+            if (key === 'webclient') { const figure = node('figure'); figure.append(img, node('figcaption', tr('Technology emblem · not a screenshot', 'Símbolo das tecnologias · não é uma captura de ecrã'))); article.append(figure); }
+            else article.append(img);
+        }
+        const notes = renderProjectNotes(key, tr); if (notes) article.append(notes);
         const actions = node('div'); actions.className = 'scene-links'; actions.append(external(tr('Source code · new tab', 'Código-fonte · novo separador'), p.repo));
-        if (p.review) actions.append(external('PR #53', p.review));
+        if (p.review && key !== 'devflow') actions.append(external(tr('Review','Revisão'), p.review));
         if (p.demo && key !== 'portfolio') actions.append(external(p.demoLabel ? localize(p.demoLabel, lang) : tr('Original demo · new tab', 'Demo original · novo separador'), p.demo));
         if (key === 'opus') actions.append(external(tr('Full case study', 'Estudo de caso completo'), '../projects/opus/'));
         article.append(actions);
@@ -288,28 +324,52 @@ function renderDetail() {
     $('detail-title').textContent = c ? tr(...c.label) : tr('All projects', 'Todos os projetos');
     $('detail-content').replaceChildren(...(c ? [chapterContent(c)] : chapters.filter(c => c.keys.length).map(chapterContent)));
 }
-function openDetail(kind = 'chapter') { lastDetailFocus = document.activeElement; detailKind = typeof kind === 'string' ? kind : 'chapter'; detailOpen = true; renderDetail(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); $('detail-panel').hidden = false; $('detail-title').focus() }
-function closeDetail(restore = true) { detailOpen = false; $('detail-panel').hidden = true; if (restore && lastDetailFocus?.isConnected) lastDetailFocus.focus(); else if (restore) $('overview').focus() }
+function openDetail(kind = 'chapter') { const opener = document.activeElement; if (!detailOpen || !$('detail-panel').contains(opener)) lastDetailFocus = opener; closeNavigationHelp(false); closeEnvironment(false); detailKind = typeof kind === 'string' ? kind : 'chapter'; detailOpen = true; renderDetail(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); $('detail-panel').hidden = false; $('detail-title').focus() }
+function closeDetail(restore = true) { detailOpen = false; $('detail-panel').hidden = true; if (restore) restoreFocus(lastDetailFocus, $('overview')) }
 function renderReading() {
     $('reading-chapters').replaceChildren(...chapters.map(c => { const section = node('section'); section.id = 'reading-' + c.id; section.className = 'reading-chapter'; section.append(node('h2', tr(...c.label)), chapterContent(c)); return section }));
 }
 function showReading() {
     if (!world || readingOpen) return;
-    readingOpen = true; renderReading(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); instrument.stop(); $('experience').hidden = true; $('reading').hidden = false; document.body.classList.remove('world-active');
+    closeNavigationHelp(false); closeEnvironment(false);
+    readingOpen = true; renderReading(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); instrument.stop(); $('experience').hidden = true; $('reading').hidden = false; $('fallback').hidden = true; document.body.classList.remove('world-active');
     $('reading-toggle').textContent = tr('Return to 3D', 'Voltar ao 3D');
     const target = selected < 0 ? $('reading-title') : $('reading-' + chapters[selected].id);
     target.tabIndex = -1; requestAnimationFrame(() => { target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'start' }) });
 }
 function returnWorld() {
-    if (!readingOpen) return; readingOpen = false; $('reading').hidden = true; $('experience').hidden = false; document.body.classList.add('world-active'); window.scrollTo(0, 0); $('reading-toggle').textContent = tr('Reading view', 'Versão de leitura'); world?.refresh(); $('reading-toggle').focus();
+    if (!readingOpen) return; readingOpen = false; $('reading').hidden = true; $('fallback').hidden = false; $('experience').hidden = false; document.body.classList.add('world-active'); window.scrollTo(0, 0); $('reading-toggle').textContent = tr('Reading view', 'Versão de leitura'); world?.refresh(); $('reading-toggle').focus();
 }
-function updateWorldStatus() { $('world-status').textContent = selected === 0 ? tr('Click piano keys to play · drag to rotate · scroll to zoom', 'Clica nas teclas para tocar · arrasta para rodar · roda do rato para zoom') : selected === 1 ? tr('Click the terminal grid to fish · drag to rotate · scroll to zoom', 'Clica na grelha do terminal para pescar · arrasta para rodar · roda do rato para zoom') : tr('Drag to rotate · scroll or pinch to zoom · select a landmark', 'Arrasta para rodar · roda do rato ou pinça para zoom · seleciona um espaço') }
+function updateWorldStatus() {
+    const interaction = selected === 0 ? tr('Click piano keys to play', 'Clica nas teclas para tocar') : selected === 1 ? tr('Click the terminal grid to fish', 'Clica na grelha do terminal para pescar') : '';
+    $('world-status').textContent = interaction;
+}
+function syncChapterSummary() {
+    const toggle = $('chapter-collapse'), summary = $('chapter-summary');
+    const expanded = !summary.hidden;
+    const label = expanded ? tr('Collapse chapter summary', 'Recolher resumo do capítulo') : tr('Expand chapter summary', 'Expandir resumo do capítulo');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', label); toggle.title = label;
+    $('chapter-panel').classList.toggle('is-collapsed', !expanded);
+}
+$('chapter-collapse').addEventListener('click', () => {
+    const summary = $('chapter-summary');
+    if (!summary.hidden && summary.contains(document.activeElement)) $('chapter-collapse').focus({preventScroll:true});
+    summary.hidden = !summary.hidden;
+    syncChapterSummary();
+});
 function render() {
     updateWorldStatus();
+    syncChapterSummary();
+    $('landmarks').setAttribute('aria-label', tr('Explore chapters', 'Explorar capítulos'));
     document.documentElement.lang = lang;
     document.title = tr('From Music to Software | Torres Almeida Digital', 'Da música ao software | Torres Almeida Digital');
-    for (const el of document.querySelectorAll('[data-en][data-pt]')) el.textContent = tr(el.dataset.en, el.dataset.pt);
+    translateText(document, lang);
+    translateAccessibleLabels(document, lang);
+    syncGraphicsQuality();
     $('language').textContent = tr('PT', 'EN'); $('language').setAttribute('aria-label', tr('Switch to Portuguese', 'Mudar para inglês'));
+    $('camera-toolbar').setAttribute('aria-label', tr('Camera controls', 'Controlos da câmara'));
+    syncNavigationControls();
     $('left').setAttribute('aria-label', tr('Rotate left', 'Rodar para a esquerda')); $('right').setAttribute('aria-label', tr('Rotate right', 'Rodar para a direita'));
     $('zoom-in').setAttribute('aria-label', tr('Zoom in', 'Aproximar')); $('zoom-out').setAttribute('aria-label', tr('Zoom out', 'Afastar'));
     if (readingOpen) $('reading-toggle').textContent = tr('Return to 3D', 'Voltar ao 3D');
@@ -331,40 +391,130 @@ function render() {
     links.append(button(tr('Reading view', 'Versão de leitura'), showReading));
     if (detailOpen) renderDetail(); syncFishing(); syncNote(); pianoFeedback(); syncLab(); syncTasks(); syncAPI();
 }
-function select(i) { const restoreLandmark = !!document.activeElement?.closest('#landmarks'); selected = i; closeDetail(false); render(); world?.focus(i); const active = $('landmarks').children[i]; if (active && restoreLandmark) active.focus({ preventScroll: true }); else if (restoreLandmark) $('overview').focus({ preventScroll: true }) }
-$('language').hidden = false; $('enter').hidden = false;
-$('language').addEventListener('click', () => { lang = tr('pt-PT', 'en'); try { localStorage.setItem('portfolio-language', lang === 'en' ? 'en-US' : lang) } catch { } render(); if (readingOpen) { renderReading(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); (selected < 0 ? $('reading-title') : $('reading-' + chapters[selected].id))?.scrollIntoView({ block: 'start' }) } });
+function select(i) { const restoreLandmark = !!document.activeElement?.closest('#landmarks, #scene-links, #detail-panel'); selected = i; closeDetail(false); render(); world?.focus(i); const active = $('landmarks').children[i]; if (active) { const strip = $('landmarks'); const outer = strip.getBoundingClientRect(), inner = active.getBoundingClientRect(); if (inner.left < outer.left) strip.scrollLeft -= outer.left - inner.left + 8; else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right + 8; } if (active && restoreLandmark) active.focus({ preventScroll: true }); else if (restoreLandmark) restoreFocus($('overview')) }
+// Explicit modes make rotation discoverable without a modifier key.
+function syncNavigationControls() {
+    const pan = dragMode === 'pan';
+    $('nav-pan').setAttribute('aria-pressed', String(pan));
+    $('nav-orbit').setAttribute('aria-pressed', String(!pan));
+    $('navigation-preference').value = dragMode;
+    $('navigation-modes').setAttribute('aria-label', tr('Drag mode', 'Modo de arrastar'));
+    for (const [id,label] of [['nav-pan',tr('Pan / move','Deslocar')],['nav-orbit',tr('Orbit / rotate','Rodar')],['nav-help-toggle',tr('Navigation help','Ajuda de navegação')],['nav-help-close',tr('Close navigation help','Fechar ajuda de navegação')]]) {
+        $(id).setAttribute('aria-label',label); $(id).title=label;
+    }
+    $('nav-help-primary').textContent = pan ? tr('Left-drag or one finger: move.', 'Arrasta com o botão esquerdo ou um dedo: deslocar.') : tr('Left-drag or one finger: rotate.', 'Arrasta com o botão esquerdo ou um dedo: rodar.');
+    $('nav-help-secondary').textContent = pan ? tr('Right-drag or Shift + left-drag: rotate.', 'Botão direito ou Shift + botão esquerdo: rodar.') : tr('Right-drag or Shift + left-drag: move.', 'Botão direito ou Shift + botão esquerdo: deslocar.');
+    $('viewport').dataset.navigationMode = dragMode;
+    world?.updateNavigationLabel();
+}
+function setNavigationMode(value) {
+    dragMode = navigationMode(value);
+    try { localStorage.setItem('portfolio-navigation-mode',dragMode); } catch {}
+    syncNavigationControls();
+}
+function closeNavigationHelp(restore = false) {
+    if ($('nav-help').hidden) return;
+    $('nav-help').hidden = true;
+    $('nav-help-toggle').setAttribute('aria-expanded','false');
+    if (restore) $('nav-help-toggle').focus({preventScroll:true});
+}
+$('nav-pan').addEventListener('click',()=>setNavigationMode('pan'));
+$('nav-orbit').addEventListener('click',()=>setNavigationMode('orbit'));
+$('navigation-preference').addEventListener('change',e=>setNavigationMode(e.target.value));
+$('nav-help-close').addEventListener('click',()=>closeNavigationHelp(true));
+$('nav-help-toggle').addEventListener('click',()=>{
+    if (!$('nav-help').hidden) { closeNavigationHelp(true); return; }
+    closeEnvironment(false);
+    $('nav-help').hidden=false;
+    $('nav-help-toggle').setAttribute('aria-expanded','true');
+    $('nav-help-close').focus({preventScroll:true});
+});
+// Compact environment drawer: preserve the original controls and state.
+function closeEnvironment(restore = false) {
+    const panel = $('environment-panel');
+    const toggle = $('environment-toggle');
+    if (panel.hidden) return;
+    panel.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (restore) toggle.focus({ preventScroll: true });
+}
+function toggleEnvironment() {
+    const panel = $('environment-panel');
+    if (!panel.hidden) { closeEnvironment(true); return; }
+    closeNavigationHelp(false);
+    if (detailOpen) closeDetail(false);
+    panel.hidden = false;
+    $('environment-toggle').setAttribute('aria-expanded', 'true');
+    panel.scrollTop = 0;
+    $('environment-close').focus({ preventScroll: true });
+}
+function updateEnvironmentSummary(resolvedTime) {
+    const value = resolvedTime || $('environment-time').value;
+    const text = value && value.length === 5 ? value + ':00' : value;
+    const summary = $('environment-time-summary');
+    if (summary.textContent !== text) summary.textContent = text;
+}
+$('environment-toggle').addEventListener('click', toggleEnvironment);
+$('environment-close').addEventListener('click', () => closeEnvironment(true));
+
+$('language').addEventListener('click', () => { lang = tr('pt-PT', 'en'); try { localStorage.setItem('portfolio-language', lang === 'en' ? 'en-US' : lang) } catch { } render(); weatherAudio.sync(); updateAtmosphere(); if (readingOpen) { renderReading(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); (selected < 0 ? $('reading-title') : $('reading-' + chapters[selected].id))?.scrollIntoView({ block: 'start' }) } });
 $('overview').addEventListener('click', () => select(-1));
 $('left').addEventListener('click', () => world?.orbit(-1));
 $('right').addEventListener('click', () => world?.orbit(1));
 $('zoom-in').addEventListener('click', () => world?.zoomBy(1.2)); $('zoom-out').addEventListener('click', () => world?.zoomBy(1 / 1.2));
 $('close-detail').addEventListener('click', () => closeDetail()); $('return-world').addEventListener('click', returnWorld);
 $('reading-toggle').addEventListener('click', e => { if (!world) return; e.preventDefault(); if (readingOpen) returnWorld(); else showReading() });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && detailOpen && !readingOpen) closeDetail() });
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || readingOpen || e.defaultPrevented) return;
+    if (loading && !world) { e.preventDefault(); cancelEntry(); }
+    else if (!$('nav-help').hidden) { e.preventDefault(); closeNavigationHelp(true); }
+    else if (!$('environment-panel').hidden) { e.preventDefault(); closeEnvironment(true); }
+    else if (detailOpen) closeDetail();
+});
 document.querySelector('.hud a[href="../home/#projects"]').addEventListener('click', e => { if (!world || readingOpen) return; e.preventDefault(); openDetail('all') });
 document.querySelector('.hud a[href="../resume-site-only/"]').addEventListener('click', e => { if (!world || readingOpen) return; e.preventDefault(); openDetail('cv') });
 document.querySelector('.hud .brand').addEventListener('click', e => { if (!world || readingOpen) return; e.preventDefault(); select(-1) });
 
+const ENTRY_TIMEOUT_MS = 20000;
+let entryTimer = 0;
+function finishEntryWait() {
+    clearTimeout(entryTimer); entryTimer = 0;
+    $('cancel-entry').hidden = true;
+    $('enter').disabled = false;
+}
+function cancelEntry(timedOut = false) {
+    if (!loading || world) return;
+    exit();
+    solarLabel($('entry-status'), timedOut ? '3D is taking too long to load. Try again or browse the chapters below.' : 'Loading cancelled. You can try again or browse the chapters below.', timedOut ? 'O 3D está a demorar demasiado a carregar. Tenta novamente ou consulta os capítulos abaixo.' : 'Carregamento cancelado. Podes tentar novamente ou consultar os capítulos abaixo.');
+}
+$('cancel-entry').addEventListener('click', () => cancelEntry());
 function exit() {
+    finishEntryWait();
+    closeNavigationHelp(false); closeEnvironment(false);
     request++; loading = false; stopAPI(); noteToken++; instrument.dispose(); closeDetail(false); readingOpen = false; $('reading').hidden = true; document.body.classList.remove('world-active'); world?.dispose(); world = null; $('viewport').replaceChildren();
-    $('experience').hidden = true; $('entry').hidden = false; $('enter').disabled = false; $('enter').focus();
+    $('experience').hidden = true; $('entry').hidden = false; $('fallback').hidden = false; eclipseLat.value=''; eclipseLon.value=''; eclipseLocation.value='device'; clearDeviceLocation(); weatherAudio.sync(); $('enter').disabled = false; $('enter').focus();
 }
 $('exit').addEventListener('click', exit);
 $('enter').addEventListener('click', async () => {
     if (loading || world) return;
     loading = true; const token = ++request; $('enter').disabled = true;
-    $('entry-status').textContent = tr('Opening the world…', 'A abrir o mundo…');
+    $('cancel-entry').hidden = false;
+    $('cancel-entry').focus({preventScroll:true});
+    entryTimer = setTimeout(() => { if (token === request) cancelEntry(true); }, ENTRY_TIMEOUT_MS);
+    // Unlock Web Audio during the entry gesture, before the asynchronous Three.js import.
+    weatherAudio.prepare();
+    solarLabel($('entry-status'), 'Opening the world…', 'A abrir o mundo…');
     try {
-        const T = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
+        const T = await loadDependency('three');
         if (token !== request) return;
+        finishEntryWait();
         $('entry').hidden = true; $('experience').hidden = false; document.body.classList.add('world-active'); window.scrollTo(0, 0); selected = -1; render();
-        world = createWorld(T); $('overview').focus();
+        world = createWorld(T); weatherAudio.sync(); loadAstronomy(); $('overview').focus();
         updateWorldStatus();
-        $('entry-status').textContent = '';
-    } catch (error) { console.warn('3D world unavailable', error); exit(); $('entry-status').textContent = tr('3D is unavailable. You can still browse all chapters below.', 'O 3D não está disponível. Podes consultar todos os capítulos abaixo.') }
-    finally { loading = false; $('enter').disabled = false }
+        solarLabel($('entry-status'), '', '');
+    } catch (error) { if (token !== request) return; console.warn('3D world unavailable', error); exit(); solarLabel($('entry-status'), '3D is unavailable. You can still browse all chapters below.', 'O 3D não está disponível. Podes consultar todos os capítulos abaixo.') }
+    finally { if (token === request) { loading = false; finishEntryWait(); } }
 });
-render();
 
 // Local clock atmosphere
 
@@ -375,14 +525,6 @@ const lightBrightness = $('light-brightness');
 
 const environmentStorageKey =
     'portfolio-immersive-atmosphere-v2';
-
-function localTimeString() {
-    const now = new Date();
-
-    return String(now.getHours()).padStart(2, '0')
-        + ':'
-        + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
-}
 
 try {
     const saved = JSON.parse(
@@ -407,6 +549,164 @@ try {
 // Optional solar geolocation
 
 let solarLocation = null;
+let currentWeather = 'clear';
+const calendarDate = $('calendar-date'), calendarAuto = $('calendar-auto'), seasonMode = $('season-mode'), hemisphereMode = $('hemisphere-mode'), calendarRegion = $('calendar-region'), liturgicalToggle = $('calendar-liturgical'), culturalToggle = $('calendar-cultural'), bellToggle = $('calendar-bells');
+const calendarStorageKey = 'portfolio-immersive-calendar-v1';
+try {
+    const saved=JSON.parse(localStorage.getItem(calendarStorageKey)||'{}');
+    calendarAuto.checked=saved.auto!==false;
+    calendarDate.value=dateKey(parseDate(saved.date));
+    for (const [element,value] of [[seasonMode,saved.season],[hemisphereMode,saved.hemisphere],[calendarRegion,saved.region]]) if ([...element.options].some(o=>o.value===value)) element.value=value;
+    liturgicalToggle.checked=saved.liturgical!==false;
+    culturalToggle.checked=saved.cultural!==false;
+    bellToggle.checked=saved.bells===true;
+} catch {}
+const eclipseMode=$('eclipse-mode'), eclipseType=$('eclipse-type'), eclipseProgress=$('eclipse-progress');
+const eclipseLocation=$('eclipse-location'), eclipseLat=$('eclipse-lat'), eclipseLon=$('eclipse-lon');
+const zoneSelect=$('simulation-zone'), zoneLookup=$('zone-lookup'), zoneStatus=$('zone-status');
+const zoneCache=new Map(), zoneRequests=createRequestSlot(), locationRequests=createRequestSlot();
+let zoneNotice=null, clockCacheKey='', clockCache=null;
+const zoneKey=locationKey;
+const zones=[...new Set(['UTC',deviceZone(),'Europe/Lisbon','Europe/Madrid','America/New_York','Asia/Tokyo','Australia/Sydney',...(Intl.supportedValuesOf?.('timeZone')||[])])].sort();
+function addZone(zone){if(validZone(zone)&&![...zoneSelect.options].some(o=>o.value===zone)){const option=document.createElement('option');option.value=zone;option.textContent=zone;zoneSelect.append(option);}}
+for(const zone of zones)addZone(zone);
+try {const saved=localStorage.getItem('portfolio-immersive-zone-v1');if(saved==='auto'||validZone(saved)){if(saved!=='auto')addZone(saved);zoneSelect.value=saved;}}catch{}
+function selectedZone(){const loc=selectedAstronomyLocation();return zoneSelect.value==='auto'?(zoneCache.get(zoneKey(loc))||deviceZone()):validZone(zoneSelect.value)?zoneSelect.value:deviceZone();}
+function currentClock(){
+    const zone=selectedZone(),now=new Date(),current=clockStrings(now,zone);
+    const manualDate=calendarDate.validity.valid&&calendarDate.value?calendarDate.value:current.date;
+    const date=calendarAuto.checked?current.date:manualDate;
+    const manualTime=environmentTime.validity.valid&&environmentTime.value?environmentTime.value:current.time;
+    const time=localClock.checked?current.time:manualTime;
+    const key=[zone,date,time,calendarAuto.checked,localClock.checked,calendarAuto.checked&&localClock.checked?Math.floor(now.getTime()/1000):''].join('|');
+    if(key!==clockCacheKey||!clockCache){clockCache=simulationClock({now,zone,date,time,autoDate:calendarAuto.checked,autoTime:localClock.checked});clockCacheKey=key;}
+    return clockCache;
+}
+function updateZoneUI(clock){
+    const loc=selectedAstronomyLocation(), key=zoneKey(loc), found=zoneCache.has(key), auto=zoneSelect.value==='auto';
+    zoneLookup.disabled=!loc||!auto||zoneRequests.busy;
+    const basis=auto?(found?['Coordinates','Coordenadas']:loc?['Device fallback · resolve coordinates or select zone','Fuso do dispositivo · resolve as coordenadas ou seleciona o fuso']:['Device','Dispositivo']):['Manual zone','Fuso manual'];
+    const off=offsetMinutes(clock.instant,clock.zone),sign=off<0?'−':'+',abs=Math.abs(off),offset=`UTC${sign}${String(Math.floor(abs/60)).padStart(2,'0')}:${String(Math.round(abs%60)).padStart(2,'0')}`;
+    const notes=clock.status==='skipped'?[' · skipped time, advanced to '+clock.time,' · hora inexistente, avançada para '+clock.time]:clock.status==='repeated'?[' · repeated time, first occurrence',' · hora repetida, primeira ocorrência']:['',''];
+    const notice=zoneNotice?.key===key?zoneNotice.labels:['',''];
+    solarLabel(zoneStatus,`${clock.zone} (${offset}) · ${basis[0]}${notes[0]}${notice[0]}`,`${clock.zone} (${offset}) · ${basis[1]}${notes[1]}${notice[1]}`);
+    const angles=clockAngles(clock.time);for(const [id,angle] of Object.entries(angles))$('clock-'+id).setAttribute('transform',`rotate(${angle} 50 50)`);
+    $('analog-clock').setAttribute('aria-label',tr('Simulation time: ','Hora simulada: ')+clock.time);
+    $('clock-date-label').textContent=clock.date;
+}
+zoneSelect.addEventListener('change',()=>{zoneRequests.cancel();zoneNotice=null;clockCacheKey='';try{localStorage.setItem('portfolio-immersive-zone-v1',zoneSelect.value);}catch{}updateAtmosphere();});
+zoneLookup.addEventListener('click',async()=>{
+    const loc=selectedAstronomyLocation(),coarse=loc&&approximateLocation(loc.latitude,loc.longitude);
+    if(!coarse||zoneRequests.busy||zoneSelect.value!=='auto')return;
+    const key=zoneKey(coarse),controller=zoneRequests.begin();zoneNotice={key,labels:[' · resolving…',' · a resolver…']};updateZoneUI(currentClock());
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{const params=new URLSearchParams({latitude:String(coarse.latitude),longitude:String(coarse.longitude),timezone:'auto',current:'weather_code',forecast_days:'1'});
+        const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        if(!response.ok)throw Error('Timezone unavailable');const data=await response.json();if(!validZone(data.timezone))throw Error('Invalid timezone');
+        if(!zoneRequests.active(controller)||zoneKey(selectedAstronomyLocation())!==key)return;
+        rememberZone(zoneCache,key,data.timezone);zoneNotice=null;
+    }catch{if(zoneRequests.owns(controller))zoneNotice={key,labels:[' · lookup unavailable; choose manually',' · consulta indisponível; escolhe manualmente']};}
+    finally{clearTimeout(timeout);if(zoneRequests.owns(controller)){zoneRequests.finish(controller);clockCacheKey='';updateAtmosphere();}}
+});
+
+const planetsToggle=$('sky-planets');try{planetsToggle.checked=localStorage.getItem('portfolio-sky-planets')!=='off';}catch{}
+planetsToggle.addEventListener('change',()=>{try{localStorage.setItem('portfolio-sky-planets',planetsToggle.checked?'on':'off');}catch{}astronomyCacheKey='';updateAtmosphere();});
+const starsToggle=$('sky-catalogue');try{starsToggle.checked=localStorage.getItem('portfolio-sky-catalogue')!=='off';}catch{}
+starsToggle.addEventListener('change',()=>{try{localStorage.setItem('portfolio-sky-catalogue',starsToggle.checked?'on':'off');}catch{}astronomyCacheKey='';updateAtmosphere();});
+const asterismToggle=$('sky-asterisms');try{asterismToggle.checked=localStorage.getItem('portfolio-sky-asterisms')==='on';}catch{}
+asterismToggle.addEventListener('change',()=>{try{localStorage.setItem('portfolio-sky-asterisms',asterismToggle.checked?'on':'off');}catch{}updateAtmosphere();});
+const galaxyToggle=$('sky-galaxy');try{galaxyToggle.checked=localStorage.getItem('portfolio-sky-galaxy')!=='off';}catch{}
+galaxyToggle.addEventListener('change',()=>{try{localStorage.setItem('portfolio-sky-galaxy',galaxyToggle.checked?'on':'off');}catch{}updateAtmosphere();});
+let seasonalEngine=null, seasonalCache=new Map();
+let astronomyEngine=null, astronomyLoadState='idle', astronomyCacheKey='', astronomyCache=null, planetCacheKey='', planetCache=null;
+function loadAstronomy(){
+    if(astronomyLoadState==='loading'||astronomyLoadState==='ready')return;
+    astronomyLoadState='loading';
+    loadDependency('astronomy').then(engine=>{
+        seasonalEngine=engine;seasonalCache.clear();astronomyEngine=createAstronomy(engine);astronomyLoadState='ready';astronomyCacheKey='';updateAtmosphere();
+    }).catch(error=>{astronomyLoadState='unavailable';console.warn('Astronomy Engine unavailable; manual simulation remains usable',error);updateAtmosphere();});
+}
+function selectedAstronomyLocation(){
+    if(eclipseLocation.value==='device')return solarLocation;
+    if(!eclipseLat.value.trim()||!eclipseLon.value.trim())return null;
+    const latitude=Number(eclipseLat.value),longitude=Number(eclipseLon.value);
+    return validLocation(latitude,longitude)?{latitude,longitude}:null;
+}
+function astronomyFor(date){
+    const location=selectedAstronomyLocation();
+    // Live cache every five seconds; preserve exact manually selected seconds.
+    // Expensive event searches are additionally cached by UTC day/location.
+    const key=[localClock.checked?Math.floor(date.getTime()/5000):date.getTime(),location?.latitude,location?.longitude,eclipseMode.value,eclipseType.value,eclipseProgress.value,planetsToggle.checked,starsToggle.checked,astronomyLoadState].join(':');
+    if(key===astronomyCacheKey&&astronomyCache)return astronomyCache;
+    const approximate=lunarPhase(date); let moon=approximate,eclipse=NO_ECLIPSE, positions=null, planetPositions=null, failed=false;
+    if(astronomyEngine){try{
+        const exact=astronomyEngine.moon(date),names=[['New moon','Lua nova'],['Waxing crescent','Lua crescente'],['First quarter','Quarto crescente'],['Waxing gibbous','Lua gibosa crescente'],['Full moon','Lua cheia'],['Waning gibbous','Lua gibosa minguante'],['Last quarter','Quarto minguante'],['Waning crescent','Lua minguante']];
+        moon={...exact,name:names[Math.round(exact.fraction*8)%8]};
+        if(location)positions=astronomyEngine.positions(date,location);
+        if(location&&planetsToggle.checked){const pk=[Math.floor(date.getTime()/60000),location.latitude,location.longitude].join(':');if(pk!==planetCacheKey){try{planetCache=astronomyEngine.planets(date,location);planetCacheKey=pk;}catch{planetCache=null;}}planetPositions=planetCache;}
+        if(eclipseMode.value==='auto'&&location)eclipse=astronomyEngine.eclipse(date,location);
+    }catch(error){failed=true;console.warn('Astronomy calculation failed',error);}}
+    if(eclipseMode.value==='manual')eclipse=manualEclipse(eclipseType.value,eclipseProgress.value);
+    const stars=starsToggle.checked&&location?catalogueAt(date,location):[];
+    const year=date.getUTCFullYear();
+    const events=[];
+    if(seasonalEngine)for(const y of [year-1,year,year+1]){if(!seasonalCache.has(y)){if(seasonalCache.size>=6)seasonalCache.clear();seasonalCache.set(y,seasonalEvents(seasonalEngine,y));}events.push(...seasonalCache.get(y));}
+    astronomyCacheKey=key;return astronomyCache={moon,eclipse,location,positions,planetPositions,stars,seasonEvents:events,failed};
+}
+function syncEclipseUI(state){
+    const manual=eclipseMode.value==='manual',auto=eclipseMode.value==='auto';
+    $('eclipse-manual-fields').hidden=!manual;$('eclipse-auto-fields').hidden=false;
+    $('eclipse-coordinates').hidden=eclipseLocation.value!=='manual';
+    $('eclipse-progress-value').textContent=eclipseProgress.value+'%';
+    const e=state.eclipse, status=$('eclipse-status');
+    const visible=planetVisibility(state.eclipse.manual?null:state.planetPositions,state.positions?.sun?.altitude,currentWeather,environmentMode.value);
+    solarLabel($('planet-status'),!planetsToggle.checked?'Planets hidden':!state.planetPositions?'Requires coordinates and astronomy engine':visible.length?'Approx. visible: '+visible.map(p=>p.id).join(', '):'No bright planets shown at this time',!planetsToggle.checked?'Planetas ocultos':!state.planetPositions?'Requer coordenadas e motor astronómico':visible.length?'Visibilidade aproximada: '+visible.map(p=>p.pt).join(', '):'Sem planetas brilhantes apresentados neste momento');
+    const named=stellarVisibility(state.stars||[],state.positions?.sun?.altitude,currentWeather,environmentMode.value,state.eclipse.manual);
+    const above=visibleAsterisms(state.stars||[]);
+    solarLabel($('stellar-status'),!starsToggle.checked?'Decorative sky only':!state.astronomyLocation?'Choose observer coordinates':!state.positions?'Solar visibility requires astronomy engine':named.length?`${named.length} catalogue stars · ${named.map(s=>s.id).join(', ')}`:'Catalogue stars hidden by daylight or weather',!starsToggle.checked?'Apenas céu decorativo':!state.astronomyLocation?'Escolhe as coordenadas do observador':!state.positions?'A visibilidade solar requer o motor astronómico':named.length?`${named.length} estrelas do catálogo · ${named.map(s=>starName(s.id,'pt-PT')).join(', ')}`:'Estrelas do catálogo ocultas pela luz do dia ou meteorologia');
+    solarLabel($('asterism-status'),above.length?'Above horizon: '+above.map(a=>a.en).join(', '):'',above.length?'Acima do horizonte: '+above.map(a=>a.pt).join(', '):'');
+    const event=state.seasonEvent;
+    const formatEvent=locale=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:state.clock.zone}).format(event.instant);
+    solarLabel($('season-event-status'),event?`Next seasonal event: ${seasonalNames[event.id][0]} · ${formatEvent('en-GB')}`:'Seasonal event dates require astronomy engine',event?`Próximo evento sazonal: ${seasonalNames[event.id][1]} · ${formatEvent('pt-PT')}`:'As datas dos eventos sazonais requerem o motor astronómico');
+    const pos=$('astro-position-status');
+    if(pos){const a=state.positions;solarLabel(pos,a?positionSummary(a,'en'):'Approximate sky path · enable location and astronomy for local positions',a?positionSummary(a,'pt-PT'):'Trajetória aproximada · ativa a localização e a astronomia para posições locais');}
+    if(!manual&&!auto){solarLabel(status,'Eclipses disabled','Eclipses desativados');return;}
+    if(auto&&!state.astronomyLocation){solarLabel(status,'Choose coordinates or enable location above','Escolhe coordenadas ou ativa a localização acima');return;}
+    if(auto&&(astronomyLoadState!=='ready'||state.astronomyFailed)){
+        solarLabel(status,astronomyLoadState==='loading'?'Loading astronomy…':'Astronomy unavailable; manual preview remains available',astronomyLoadState==='loading'?'A carregar astronomia…':'Astronomia indisponível; a simulação manual continua disponível');return;
+    }
+    if(e.family==='none'){solarLabel(status,'No locally visible eclipse at this time','Sem eclipse local visível neste momento');return;}
+    const name=eclipseNames[e.family+e.kind[0].toUpperCase()+e.kind.slice(1)]||['Eclipse','Eclipse'];
+    const pct=Math.round(e.coverage*100)+'%';
+    const suffix=e.kind==='penumbral'?[' · penumbral dimming',' · escurecimento penumbral']:[' · '+pct+' disc coverage',' · '+pct+' do disco oculto'];
+    solarLabel(status,(manual?'Simulation: ':'')+name[0]+suffix[0],(manual?'Simulação: ':'')+name[1]+suffix[1]);
+}
+for(const el of [eclipseMode,eclipseType,eclipseProgress,eclipseLocation,eclipseLat,eclipseLon])el.addEventListener(el===eclipseProgress?'input':'change',()=>{if([eclipseLocation,eclipseLat,eclipseLon].includes(el)){zoneRequests.cancel();zoneCache.clear();zoneNotice=null;clockCacheKey='';}astronomyCacheKey='';updateAtmosphere();});
+$('eclipse-retry').addEventListener('click',()=>{loadAstronomy();updateAtmosphere();});
+function environmentDate() { return parseDate(currentClock().date); }
+function calendarState() {
+    const clock=currentClock(), date=parseDate(clock.date);
+    const astro=astronomyFor(clock.instant);
+    const latitude=(astro.location||solarLocation)?.latitude;
+    const {season,basis:seasonBasis,south}=resolveSeason({instant:clock.instant,date,latitude,mode:seasonMode.value,hemisphere:hemisphereMode.value,events:astro.seasonEvents});
+    return {date,clock,season,seasonBasis,moon:astro.moon,eclipse:astro.eclipse,positions:astro.positions,planetPositions:astro.planetPositions,stars:astro.stars,seasonEvent:upcomingSeasonalEvent(astro.seasonEvents,clock.instant),astronomyLocation:astro.location,astronomyFailed:astro.failed,liturgical:liturgicalToggle.checked?liturgicalCalendar(date,calendarRegion.value):null,cultural:culturalToggle.checked?culturalCalendar(date,calendarRegion.value):null,meteor:meteorWindow(date),south};
+}
+function syncCalendarUI() {
+    if(calendarAuto.checked||!calendarDate.value) calendarDate.value=currentClock().date;
+    calendarDate.disabled=calendarAuto.checked;
+    const s=calendarState(), lit=s.liturgical;
+    syncEclipseUI(s);
+    const approx=astronomyLoadState!=='ready'||s.astronomyFailed?'~':'';
+    const en=[seasonNames[s.season][0],seasonBasisNames[s.seasonBasis][0],s.moon.name[0]+' ('+approx+Math.round(s.moon.illumination*100)+'%)'];
+    const pt=[seasonNames[s.season][1],seasonBasisNames[s.seasonBasis][1],s.moon.name[1]+' ('+approx+Math.round(s.moon.illumination*100)+'%)'];
+    if(lit){en.push(lit.season.name[0]);pt.push(lit.season.name[1]);if(lit.weeks){en.push('Week '+lit.weeks);pt.push('Semana '+lit.weeks);}if(lit.event){en.push(lit.event.name[0]);pt.push(lit.event.name[1]);}}
+    if(s.cultural){en.push(s.cultural.name[0]);pt.push(s.cultural.name[1]);}
+    if(s.meteor){en.push('Approx. '+s.meteor[0]+' window');pt.push('Período aprox. das '+s.meteor[1]);}
+    solarLabel($('calendar-status'),en.join(' · '),pt.join(' · '));
+    return s;
+}
+function saveCalendar(){try{localStorage.setItem(calendarStorageKey,JSON.stringify({auto:calendarAuto.checked,date:calendarDate.value,season:seasonMode.value,hemisphere:hemisphereMode.value,region:calendarRegion.value,liturgical:liturgicalToggle.checked,cultural:culturalToggle.checked,bells:bellToggle.checked}));}catch{}}
+for(const element of [calendarAuto,calendarDate,seasonMode,hemisphereMode,calendarRegion,liturgicalToggle,culturalToggle,bellToggle])element.addEventListener('change',()=>{if(element===calendarDate)calendarAuto.checked=false;updateAtmosphere();saveCalendar();});
 
 const solarButton = $('solar-location');
 const solarStatus = $('solar-status');
@@ -415,17 +715,10 @@ const normalizeMinute = n =>
     ((n % 1440) + 1440) % 1440;
 
 function solarLabel(element, en, pt) {
-    if (
-        element.dataset.en === en &&
-        element.dataset.pt === pt
-    ) return;
-
-    element.dataset.en = en;
-    element.dataset.pt = pt;
-    element.textContent = tr(en, pt);
+    setBilingualText(element, lang, en, pt);
 }
 
-function solarWindow(date, location) {
+function solarWindow(date, location, clock = null) {
     if (!location) {
         return {
             rise: 360,
@@ -495,7 +788,7 @@ function solarWindow(date, location) {
 
         const solarNoon =
             720 - 4 * location.longitude -
-            eqTime - date.getTimezoneOffset();
+            eqTime + (clock ? offsetMinutes(clock.instant,clock.zone) : -date.getTimezoneOffset());
 
         rise = normalizeMinute(
             solarNoon - 4 * hourAngle
@@ -560,7 +853,8 @@ function formatSolarMinute(minute) {
 }
 
 function showSolarTimes(solar) {
-    if (!solarLocation) return;
+    if(locationRequests.busy){solarLabel(solarStatus,'Requesting location...','A solicitar localização...');return;}
+    if (!selectedAstronomyLocation()&&!solarLocation) { solarLabel(solarStatus,'Estimated daylight','Horário solar estimado'); return; }
 
     if (solar.duration === 0) {
         solarLabel(
@@ -595,114 +889,49 @@ function showSolarTimes(solar) {
     );
 }
 
+function clearDeviceLocation(){
+    locationRequests.cancel(); zoneRequests.cancel(); zoneCache.clear(); zoneNotice=null;
+    solarLocation=null; astronomyCacheKey=''; astronomyCache=null; planetCacheKey=''; planetCache=null;
+    if(seasonalEngine)astronomyEngine=createAstronomy(seasonalEngine);
+    clockCacheKey='';clockCache=null;
+    solarButton.disabled=false;solarButton.setAttribute('aria-pressed','false');
+    solarLabel(solarButton,'Use location','Usar localização');
+    solarLabel(solarStatus,'Estimated daylight','Horário solar estimado');
+    // Reset real weather consent; the visitor must select it again.
+    if(weatherMode.value==='real')weatherMode.value='clear';
+    updateAtmosphere();
+}
 solarButton.addEventListener('click', () => {
-
-    if (solarLocation) {
-        solarLocation = null;
-
-        solarButton.setAttribute(
-            'aria-pressed', 'false'
-        );
-
-        solarLabel(
-            solarButton,
-            'Use location',
-            'Usar localização'
-        );
-
-        solarLabel(
-            solarStatus,
-            'Estimated daylight',
-            'Horário solar estimado'
-        );
-
-        updateAtmosphere();
-        return;
-    }
-
-    if (!navigator.geolocation || !window.isSecureContext) {
-        solarLabel(
-            solarStatus,
-            'Location unavailable',
-            'Localização indisponível'
-        );
-
-        return;
-    }
-
-    solarButton.disabled = true;
-
-    solarLabel(
-        solarStatus,
-        'Requesting location...',
-        'A solicitar localização...'
-    );
-
-    navigator.geolocation.getCurrentPosition(
-        result => {
-            // Keep approximate coordinates in memory only
-            solarLocation = {
-                latitude: Math.round(
-                    result.coords.latitude * 10
-                ) / 10,
-
-                longitude: Math.round(
-                    result.coords.longitude * 10
-                ) / 10
-            };
-
-            solarButton.disabled = false;
-
-            solarButton.setAttribute(
-                'aria-pressed', 'true'
-            );
-
-            solarLabel(
-                solarButton,
-                'Disable location',
-                'Desativar localização'
-            );
-
-            updateAtmosphere();
-        },
-        () => {
-            solarButton.disabled = false;
-
-            solarLabel(
-                solarStatus,
-                'Location unavailable - estimated daylight',
-                'Localização indisponível - horário estimado'
-            );
-        },
-        {
-            enableHighAccuracy: false,
-            timeout: 10000,
-            maximumAge: 600000
-        }
-    );
+    if(solarLocation||locationRequests.busy){clearDeviceLocation();return;}
+    if(!navigator.geolocation||!window.isSecureContext){solarLabel(solarStatus,'Location unavailable','Localização indisponível');return;}
+    const token=locationRequests.begin();
+    solarLabel(solarButton,'Cancel location request','Cancelar pedido de localização');
+    solarLabel(solarStatus,'Requesting location...','A solicitar localização...');
+    const unavailable=()=>{
+        if(!locationRequests.active(token))return;
+        locationRequests.finish(token);solarLabel(solarButton,'Use location','Usar localização');
+        solarLabel(solarStatus,'Location unavailable - estimated daylight','Localização indisponível - horário estimado');
+    };
+    navigator.geolocation.getCurrentPosition(result=>{
+        if(!locationRequests.active(token))return;
+        const coarse=approximateLocation(result.coords.latitude,result.coords.longitude);
+        if(!coarse){unavailable();return;}
+        locationRequests.finish(token);solarLocation=coarse;
+        solarButton.setAttribute('aria-pressed','true');
+        solarLabel(solarButton,'Disable location','Desativar localização');updateAtmosphere();
+    },unavailable,{enableHighAccuracy:false,timeout:10000,maximumAge:600000});
 });
 
 function readEnvironment() {
-    if (localClock.checked || !environmentTime.value) {
-        environmentTime.value = localTimeString();
-    }
-
-    const [hours, minutes] =
-        environmentTime.value.split(':').map(Number);
-
-    const solar = solarWindow(
-        new Date(),
-        solarLocation
-    );
-
+    const clock=currentClock();
+    if (localClock.checked || !environmentTime.value) environmentTime.value=clock.time;
+    updateEnvironmentSummary(clock.time);
+    updateZoneUI(clock);
+    const [hours,minutes]=clock.time.split(':').map(Number);
+    const calendar=syncCalendarUI();
+    const solar=solarWindow(calendar.date,calendar.astronomyLocation||solarLocation,clock);
     showSolarTimes(solar);
-
-    return [
-        environmentMode.value,
-        hours * 60 + minutes,
-        lightBrightness.value,
-        solar
-    ];
+    return [environmentMode.value,hours*60+minutes,lightBrightness.value,solar,calendar];
 }
 
 function saveEnvironment() {
@@ -748,19 +977,6 @@ environmentTime.addEventListener('change', () => {
     environmentChanged();
 });
 
-setInterval(() => {
-    if (localClock.checked && !document.hidden) {
-        updateAtmosphere();
-    }
-}, 1000);
-
-document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && localClock.checked) {
-        updateAtmosphere();
-    }
-});
-
-readEnvironment();
 // Adaptive weather environment
 const weatherMode = $('weather-mode');
 const weatherStatus = $('weather-status');
@@ -770,7 +986,7 @@ const weatherNames = {
     cloudy: ['Overcast', 'Nublado'], rain: ['Rain', 'Chuva'],
     storm: ['Thunderstorm', 'Trovoada'], fog: ['Fog', 'Nevoeiro'], snow: ['Snow', 'Neve']
 };
-let currentWeather = 'clear';
+
 // Wind readings exist only in memory and use the existing weather request.
 let liveWind = null;
 const simulatedWind = {
@@ -805,6 +1021,7 @@ function weatherFromCode(code) {
 function changeWeather(kind) {
     if (currentWeather === kind) return;
     currentWeather = kind;
+    syncEclipseUI(calendarState());
     world?.refreshWeather();
     weatherAudio.weatherChanged();
 }
@@ -825,7 +1042,11 @@ function syncWeatherLocation() {
         }
         return;
     }
-    const key = `${solarLocation.latitude},${solarLocation.longitude}`;
+    if(document.hidden||$('experience').hidden){
+        if(weatherRequest){weatherRequest.abort();weatherRequest=null;weatherRequestKey='';weatherLastKey='';}
+        return;
+    }
+    const key = zoneKey(solarLocation);
     if (weatherRequest && weatherRequestKey === key) return;
     if (weatherLastKey === key && Date.now() - weatherLastTime < 900000) return;
     weatherRequest?.abort();
@@ -838,12 +1059,13 @@ function syncWeatherLocation() {
     if (newLocation) { setLiveWind(null, null); changeWeather('clear'); }
     weatherCredit.hidden = true;
     solarLabel(weatherStatus, 'Loading weather...', 'A consultar meteorologia...');
-    const query = new URLSearchParams({latitude: String(solarLocation.latitude), longitude: String(solarLocation.longitude), current: 'weather_code,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'kmh'});
+    const query = new URLSearchParams({latitude: String(solarLocation.latitude), longitude: String(solarLocation.longitude), current: 'weather_code,wind_speed_10m,wind_direction_10m', wind_speed_unit: 'kmh', timezone: 'auto'});
     const timeout = setTimeout(() => request.abort(), 10000);
     fetch('https://api.open-meteo.com/v1/forecast?' + query, {signal: request.signal, credentials: 'omit', referrerPolicy: 'no-referrer'})
         .then(response => { if (!response.ok) throw Error('Weather unavailable'); return response.json(); })
         .then(data => {
-            if (weatherRequest !== request || weatherMode.value !== 'real') return;
+            if (weatherRequest !== request || weatherMode.value !== 'real' || request.signal.aborted || document.hidden || $('experience').hidden) return;
+            if(validZone(data.timezone)&&zoneCache.get(key)!==data.timezone){rememberZone(zoneCache,key,data.timezone);clockCacheKey='';updateAtmosphere();}
             const kind = weatherFromCode(data.current?.weather_code);
             if (!kind) throw Error('Unknown weather code');
             changeWeather(kind); setLiveWind(data.current?.wind_speed_10m, data.current?.wind_direction_10m);
@@ -858,14 +1080,17 @@ function syncWeatherLocation() {
         .finally(() => { clearTimeout(timeout); if (weatherRequest === request) { weatherRequest = null; weatherRequestKey = ''; } });
 }
 setInterval(() => { if (weatherMode.value === 'real' && !document.hidden) syncWeatherLocation(); }, 60000);
+document.addEventListener('visibilitychange',syncWeatherLocation);
+new MutationObserver(syncWeatherLocation).observe($('experience'),{attributes:true,attributeFilter:['hidden']});
 weatherMode.addEventListener('change', () => {
     // Choosing real weather is an explicit opt-in to the external request.
     weatherLastKey = '';
     syncWeatherLocation();
 });
-// Procedural weather audio: no remote recordings or autoplay.
+// Procedural weather audio: starts after explicit entry, never on page load.
 const weatherAudio = (() => {
     const toggle = $('weather-audio-toggle');
+    const quickToggle = $('weather-audio-quick');
     const volume = $('weather-audio-volume');
     const level = $('weather-audio-level');
     const status = $('weather-audio-status');
@@ -874,7 +1099,9 @@ const weatherAudio = (() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const Audio = window.AudioContext || window.webkitAudioContext;
     let context, master, wind, rain, thunderBuffer, thunderBus, timer = 0;
-    let enabled = false, duckUntil = 0, active = false;
+    const preferenceKey = 'portfolio-ambient-enabled';
+    let enabled = true, duckUntil = 0, active = false, unavailable = !Audio;
+    try { enabled = localStorage.getItem(preferenceKey) !== 'off'; } catch {}
     const pendingThunders = new Set();
     const thunderVoices = new Set();
     let stormTimer = null;
@@ -910,6 +1137,7 @@ const weatherAudio = (() => {
     }
     function init() {
         context = new Audio();
+        context.addEventListener('statechange', () => { updateSoundUI(); if (active) mix(); });
         master = context.createGain(); master.gain.value = 0;
         master.connect(context.destination);
         const loop = noise(9);
@@ -1180,15 +1408,14 @@ const weatherAudio = (() => {
         }
 
         const [hours, minutes] =
-            environmentTime.value.split(':').map(Number);
+            currentClock().time.split(':').map(Number);
 
         const minute = hours * 60 + minutes;
 
         if (!Number.isFinite(minute)) return;
 
-        const solar = solarWindow(
-            new Date(), solarLocation
-        );
+        const clock=currentClock();
+        const solar = solarWindow(environmentDate(), selectedAstronomyLocation()||solarLocation, clock);
 
         const phase = solarPhase(minute, solar);
 
@@ -1196,7 +1423,11 @@ const weatherAudio = (() => {
             ? 'bird'
             : 'cricket';
 
-        const key = species + ':' + kind;
+        const state=calendarState();
+        if(state.eclipse.family==='solar'&&state.eclipse.coverage>.92){if(wildlifeKind)stopWildlife();return;}
+        const season = state.season;
+        if (species === 'cricket' && season === 'winter') { if (wildlifeKind) stopWildlife(); return; }
+        const key = species + ':' + kind + ':' + season;
 
         if (key !== wildlifeKind) {
             stopWildlife();
@@ -1233,82 +1464,166 @@ const weatherAudio = (() => {
 
         nextWildlife = Date.now()
             + interval * factor
-            * (dawn ? 0.65 : dusk ? 1.25 : 1);
+            * (dawn ? 0.65 : dusk ? 1.25 : 1) * ({spring:.75,summer:.85,autumn:1.55,winter:2.8}[season]);
     }
 
+    let lastBell = '';
+    function mixCalendarBells() {
+        if(!bellToggle.checked || !liturgicalToggle.checked || Number(volume.value)===0 || Date.now()<duckUntil || ['storm','rain'].includes(currentWeather))return;
+        const state=calendarState(), lit=state.liturgical;
+        if(!lit?.event || lit.event.rank<7 || ['lent','triduum'].includes(lit.season.id) || !solarPhase(Number(state.clock.time.slice(0,2))*60+Number(state.clock.time.slice(3,5)),solarWindow(state.date,state.astronomyLocation||solarLocation,state.clock)).actualDay)return;
+        const key=dateKey(state.date)+':'+lit.event.id;
+        if(key===lastBell)return;lastBell=key;
+        for(const [i,f] of [392,523.25,392].entries()){
+            wildlifeTone(f,f,i*.42,1.25,.027,'sine');
+            wildlifeTone(f*2.01,f*2.01,i*.42,.65,.008,'sine');
+        }
+    }
     function mix() {
         if (!active || !context || context.state !== 'running') return;
         const kind = currentWeather;
         const [w, r] = profiles[kind] || profiles.clear;
-        target(wind.gain, w); target(rain.gain, r); mixWildlife(kind);
+        target(wind.gain, w); target(rain.gain, r); mixWildlife(kind); mixCalendarBells();
         target(master.gain, Math.pow(Number(volume.value) / 100, 1.15) * .65 * (Date.now() < duckUntil ? .25 : 1));
+    }
+    function visibleWorld() {
+        return !!world && !document.hidden && !experience.hidden;
+    }
+    function updateSoundUI() {
+        const on = enabled && !unavailable;
+        for (const control of [toggle, quickToggle]) {
+            control.setAttribute('aria-pressed', String(on));
+            control.disabled = unavailable;
+        }
+        quickToggle.querySelector('[data-muted]').style.display = on ? 'none' : '';
+        quickToggle.querySelector('[data-playing]').style.display = on ? '' : 'none';
+        quickToggle.setAttribute('aria-label', tr('Ambient sound', 'Som ambiente'));
+        quickToggle.title = on ? tr('Mute ambient sound', 'Silenciar som ambiente') : tr('Enable ambient sound', 'Ligar som ambiente');
+        volume.disabled = !on;
+        if (unavailable) solarLabel(status, 'Audio unavailable', 'Áudio indisponível');
+        else if (!on) solarLabel(status, 'Sound off', 'Som desligado');
+        else if (active && context?.state === 'running') solarLabel(status, 'Sound on', 'Som ligado');
+        else solarLabel(status, 'Sound enabled · starts on interaction', 'Som ativo · inicia com a interação');
+    }
+    function resumeAudio() {
+        if (!context || context.state === 'running') return;
+        context.resume().then(() => {
+            if (active && visibleWorld() && enabled) mix();
+            else if (!loading || document.hidden || !enabled) silence();
+            updateSoundUI();
+        }).catch(() => { updateSoundUI(); });
+    }
+    function prepare() {
+        if (!enabled || unavailable || document.hidden) return;
+        try {
+            if (!context) init();
+            resumeAudio();
+        } catch {
+            unavailable = true;
+            if (context) { try { context.close().catch(() => {}); } catch {} }
+            context = undefined;
+        }
+        updateSoundUI();
+    }
+    function silence() {
+        if (!context || !master) return;
+        stopThunder(); stopWildlife();
+        master.gain.cancelScheduledValues(context.currentTime);
+        master.gain.setValueAtTime(0, context.currentTime);
+        if (context.state === 'running') context.suspend().catch(() => {});
     }
     function sync() {
         syncStorm();
-        const shouldPlay = enabled && !!world && !document.hidden && !experience.hidden;
-        if (shouldPlay === active) return;
-        active = shouldPlay;
-        clearInterval(timer); timer = 0;
-        if (!context) return;
-        if (active) {
-            context.resume().then(() => { if (active) mix(); }).catch(() => {});
-            timer = setInterval(mix, 250);
-        } else {
-            stopThunder();
-            stopWildlife(); master.gain.cancelScheduledValues(context.currentTime);
-            master.gain.setValueAtTime(0, context.currentTime);
-            context.suspend().catch(() => {});
-        }
+        const shouldPlay = enabled && !unavailable && !!context && visibleWorld();
+        if (shouldPlay !== active) {
+            active = shouldPlay;
+            clearInterval(timer); timer = 0;
+            if (active) {
+                resumeAudio(); mix();
+                timer = setInterval(mix, 250);
+            } else silence();
+        } else if (!shouldPlay && (!loading || document.hidden || !enabled) && context?.state === 'running') silence();
+        updateSoundUI();
     }
     reduced.addEventListener('change', () => {
         if (reduced.matches) clearBolt();
     });
     new MutationObserver(sync).observe(experience, { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', sync);
+    // Retry an autoplay-blocked context only on a real visitor gesture inside 3D.
+    function retryOnGesture(event) {
+        if (!event.isTrusted || !visibleWorld() || !enabled || unavailable || context?.state === 'running') return;
+        if (event.target?.closest?.('#weather-audio-toggle, #weather-audio-quick, #exit, #reading-toggle')) return;
+        prepare(); sync();
+    }
+    experience.addEventListener('pointerup', retryOnGesture);
+    experience.addEventListener('click', retryOnGesture);
+    experience.addEventListener('keydown', retryOnGesture);
     volume.addEventListener('input', () => {
         level.value = volume.value + '%';
         try { localStorage.setItem('portfolio-ambient-volume', volume.value); } catch {}
         mix();
     });
-    toggle.addEventListener('click', async () => {
-        toggle.disabled = true;
-        try {
-            if (!Audio) throw Error('Audio unavailable');
-            if (!enabled) {
-                if (!context) init();
-                await context.resume();
-                enabled = true;
-            } else enabled = false;
-            toggle.setAttribute('aria-pressed', String(enabled));
-            volume.disabled = !enabled;
-            solarLabel(status, enabled ? 'Sound on' : 'Sound off', enabled ? 'Som ligado' : 'Som desligado');
-            sync();
-        } catch {
-            enabled = false; sync(); toggle.setAttribute('aria-pressed', 'false'); volume.disabled = true;
-            solarLabel(status, 'Audio unavailable', 'Audio indisponivel');
-        } finally { toggle.disabled = false; }
-    });
+    function toggleSound() {
+        if (unavailable) return;
+        enabled = !enabled;
+        try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch {}
+        if (enabled) prepare();
+        sync();
+    }
+    toggle.addEventListener('click', toggleSound);
+    quickToggle.addEventListener('click', toggleSound);
+    $('language').addEventListener('click', updateSoundUI);
+    updateSoundUI();
     return {
+        prepare, sync,
         weatherChanged() { syncStorm(); mix(); },
         duck() { if (active) { duckUntil = Date.now() + 1200; mix(); } }
     };
 })();
+function handleWorldFailure(error) {
+    console.warn('3D world stopped during rendering', error);
+    exit();
+    solarLabel($('entry-status'), '3D rendering stopped. The reading view remains available. You can try again.', 'A renderização 3D foi interrompida. A versão de leitura continua disponível. Podes tentar novamente.');
+}
 function createWorld(T) {
+    const lifetime = createWorldLifetime();
+    try { return buildWorld(T, lifetime); }
+    catch (error) { lifetime.dispose(); throw error; }
+}
+
+function buildWorld(T, lifetime) {
     const mount = $('viewport'), renderer = new T.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = T.SRGBColorSpace;
+    // Dispose renderer before intentionally releasing its WebGL context; remove
+    // the canvas last. Each cleanup runs even if another one fails.
+    lifetime.defer(() => renderer.domElement.remove());
+    lifetime.defer(() => renderer.forceContextLoss());
+    lifetime.defer(() => renderer.dispose());
+    lifetime.defer(() => {
+        delete mount.dataset.dragging;
+        delete mount.dataset.weather;
+        for (const attr of ['tabindex','role','aria-label']) mount.removeAttribute(attr);
+    });
+    const quality = createQualityController(graphicsMode);
+    const gl = renderer.getContext();
+    const maxBufferDimension = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    syncGraphicsQuality(quality.tier);
+    renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.domElement.setAttribute('aria-hidden', 'true'); mount.append(renderer.domElement);
     const scene = new T.Scene(); scene.background = new T.Color(0xe5e2d6);
     const camera = new T.OrthographicCamera(-12, 12, 9, -9, .1, 120);
-    const resources = new Set(), hits = [], centers = [], markers = [], pianoKeys = new Map();
+    const hits = [], centers = [], markers = [], pianoKeys = new Map();
+    const track = lifetime.track;
+    lifetime.defer(() => scene.clear());
     let terminalTexture = null, terminalCanvas = null;
+    let sheetHeading = null;
     const labScreens = [];
     let taskCanvas = null, taskTexture = null;
     let apiPacket = null, apiLabelLanguage = null; const apiNodes = new Map(), apiLabels = [];
-    const keyHighlight = new T.MeshBasicMaterial({ color: 0xe2b86c, toneMapped: false }); resources.add(keyHighlight);
-    const track = x => { resources.add(x); return x };
+    const keyHighlight = track(new T.MeshBasicMaterial({ color: 0xe2b86c, toneMapped: false }));
     const mat = (color, roughness = 0.8, metalness = 0) => track(new T.MeshStandardMaterial({ color, roughness, metalness }));
     const dark = mat(0x20382d, 0.65, 0.05), ivory = mat(0xf0e7d3, 0.85, 0), gold = mat(0xb79a61, 0.35, 0.65), wood = mat(0x795b43, 0.85, 0), screen = mat(0x183e43, 0.25, 0.1), mint = mat(0xb9d7bf, 0.75, 0);
     const mesh = (g, geometry, material, x, y, z, index) => {
@@ -1316,8 +1631,37 @@ function createWorld(T) {
         m.receiveShadow = material.isMeshStandardMaterial; m.position.set(x, y, z); g.add(m);
         if (index !== undefined) { m.userData.index = index; hits.push(m) } return m;
     };
-    const box = (g, w, h, d, x, y, z, m, i) => mesh(g, new T.BoxGeometry(w, h, d), m, x, y, z, i);
+    const boxCache = new Map();
+    const box = (g, w, h, d, x, y, z, m, i) => {
+        // Bevel larger solid objects only; preserve thin screens, lettering and keys.
+        const rounded=m.isMeshStandardMaterial && Math.min(w,h,d)>=.07 && Math.max(w,h,d)>=.45;
+        const key=[w,h,d,rounded].join(':');
+        let geometry=boxCache.get(key);
+        if(!geometry){
+            geometry=new T.BoxGeometry(w,h,d,rounded?4:1,rounded?4:1,rounded?4:1);
+            if(rounded){
+                const half=[w/2,h/2,d/2],radius=Math.min(.045,...half.map(v=>v*.32));
+                const core=half.map(v=>v-radius),pos=geometry.attributes.position,norm=geometry.attributes.normal;
+                for(let j=0;j<pos.count;j++){
+                    const src=[pos.getX(j),pos.getY(j),pos.getZ(j)];
+                    const mapped=src.map((v,k)=>Math.abs(v)<1e-6?0:Math.sign(v)*(Math.abs(v)/half[k]>.75?half[k]:core[k]));
+                    const center=mapped.map((v,k)=>Math.max(-core[k],Math.min(core[k],v)));
+                    const delta=mapped.map((v,k)=>v-center[k]),len=Math.hypot(...delta);
+                    if(len>0){const n=delta.map(v=>v/len);pos.setXYZ(j,...center.map((v,k)=>v+radius*n[k]));norm.setXYZ(j,...n);}
+                }
+                geometry.computeBoundingBox();geometry.computeBoundingSphere();
+            }
+            boxCache.set(key,geometry);
+        }
+        return mesh(g,geometry,m,x,y,z,i);
+    };
     const cylinder = (g, r, h, x, y, z, m, i) => mesh(g, new T.CylinderGeometry(r, r, h, 64), m, x, y, z, i);
+    const plinthCache=new Map();
+    const plinth=(g,r,h,b,x,y,z,m,i)=>{
+        const key=[r,h,b].join(':');let geometry=plinthCache.get(key);
+        if(!geometry){geometry=new T.LatheGeometry(plinthProfile(r,h,b).map(([a,y])=>new T.Vector2(a,y)),96);plinthCache.set(key,geometry);}
+        return mesh(g,geometry,m,x,y,z,i);
+    };
     const ball = (g, r, x, y, z, m, i) => mesh(g, new T.SphereGeometry(r, 12, 10), m, x, y, z, i);
     const line = (g, a, b, r, m, i) => {
         const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A);
@@ -1328,12 +1672,43 @@ function createWorld(T) {
     const baseEdge = mat(0x52665a, 0.7, 0);
     const baseTrim = mat(0xb79a61, 0.45, 0.25);
 
+    const calendarScene = createCalendarScene(T,scene,track);
+    let worldCalendar = calendarState();
+    let calendarKey = '';
+
+    // Two small shared textures, generated once per world and owned by its lifetime.
+    function stoneTexture(kind){
+        const texture=track(new T.DataTexture(stonePixels(kind),STONE_SIZE,STONE_SIZE,T.RGBAFormat));
+        texture.colorSpace=T.SRGBColorSpace;
+        texture.wrapS=texture.wrapT=T.RepeatWrapping;
+        texture.magFilter=T.LinearFilter;
+        texture.minFilter=T.LinearMipmapLinearFilter;
+        texture.generateMipmaps=true;
+        texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        texture.needsUpdate=true;
+        return texture;
+    }
+    function stoneGeometry(geometry,plane=false){
+        const pos=geometry.attributes.position,uv=geometry.attributes.uv;
+        for(let i=0;i<pos.count;i++)uv.setXY(i,...stoneUV(pos.getX(i),plane?pos.getY(i):pos.getZ(i)));
+        uv.needsUpdate=true;
+        return geometry;
+    }
     // Architectural foundation
-    cylinder(scene, 10.65, 0.18, 0, -0.62, 0, baseEdge);
-    cylinder(scene, 10.70, 0.08, 0, -0.49, 0, baseTrim);
-    cylinder(scene, 10.60, 0.42, 0, -0.23, 0, base);
-    // Circular pedestrian walkway
+    plinth(scene, 10.65, 0.18, .04, 0, -0.62, 0, baseEdge);
+    plinth(scene, 10.70, 0.08, .015, 0, -0.49, 0, baseTrim);
+    plinth(scene, 10.60, 0.42, .075, 0, -0.23, 0, base);
+    // A flat stone finish over the circular plinth cap, clear of the compass and paths.
+    const foundationFinish=mat(0xe0ddce,.85,0);
+    foundationFinish.color=base.color;
+    foundationFinish.map=stoneTexture('foundation');
+    const foundationTop=mesh(scene,stoneGeometry(new T.CircleGeometry(10.525,128),true),foundationFinish,0,-.017,0);
+    foundationTop.rotation.x=-Math.PI/2;
+    foundationTop.castShadow=false;
+    // Circular pedestrian walkway; the same paver map is reused by all seven spokes.
     const ringStone = mat(0xcac5b2, 0.9, 0);
+    ringStone.map=stoneTexture('pavers');
+    const spokeGeometry=track(stoneGeometry(new T.BoxGeometry(.70,.035,7.15)));
 
     const ringBorder = mesh(
         scene,
@@ -1347,7 +1722,7 @@ function createWorld(T) {
 
     const ringWalkway = mesh(
         scene,
-        new T.RingGeometry(6.73, 7.57, 128),
+        stoneGeometry(new T.RingGeometry(6.73, 7.57, 128),true),
         ringStone,
         0, 0.035, 0
     );
@@ -1409,11 +1784,44 @@ function createWorld(T) {
     );
 
     brandSign.rotation.x = -Math.PI / 2;
+
+    // Architectural compass: fixed to the foundation, independent of camera or time.
+    // Top surface clears the radial walkways (top y=.0925); no picking or shadow cost.
+    const compassCanvas = document.createElement('canvas');
+    compassCanvas.width = compassCanvas.height = COMPASS_SIZE;
+    const compassCtx = compassCanvas.getContext('2d');
+    const compassTexture = track(new T.CanvasTexture(compassCanvas));
+    compassTexture.colorSpace = T.SRGBColorSpace;
+    compassTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const compassMaterial = track(new T.MeshStandardMaterial({
+        map: compassTexture, emissive: 0xffffff, emissiveMap: compassTexture,
+        emissiveIntensity: .16, roughness: .64, metalness: .14
+    }));
+    const compassRing = mesh(scene, new T.RingGeometry(COMPASS_INNER, COMPASS_OUTER, 128),
+        compassMaterial, 0, .105, 0);
+    compassRing.rotation.x = -Math.PI / 2;
+    compassRing.castShadow = false;
+    const compassTrim = mat(0xb79a61, .48, .42);
+    for (const radius of [COMPASS_INNER, COMPASS_OUTER]) {
+        const rim = mesh(scene, new T.TorusGeometry(radius, .018, 8, 128), compassTrim, 0, .101, 0);
+        rim.rotation.x = -Math.PI / 2;
+        rim.castShadow = false;
+    }
+    let compassLanguage = null;
+    function refreshCompass() {
+        if (compassLanguage === lang) return;
+        compassLanguage = lang;
+        paintCompass(compassCtx, lang);
+        compassTexture.needsUpdate = true;
+    }
+    refreshCompass();
+
     // Ambient lighting
     const ambient = new T.HemisphereLight(0xfff8e8, 0x83978a, 1.8); scene.add(ambient);
 
     // Main directional lighting
     const sun = new T.DirectionalLight(0xffe9c8, 2.5);
+    track(sun.shadow);
 
     sun.position.set(-8, 14, 9);
     sun.castShadow = true;
@@ -1442,22 +1850,77 @@ function createWorld(T) {
     sun.shadow.camera.far = 60;
     sun.shadow.camera.updateProjectionMatrix();
 
-    const celestialMaterial = track(
-        new T.MeshBasicMaterial({
-            color: 0xffd477,
-            toneMapped: false
-        })
-    );
+    // Celestial sky layer: independent from the world and shadow-casting light.
+    // Draw after the opaque world/sky, but before the clouds and weather fade.
+    const celestialGeometry = track(new T.PlaneGeometry(2, 2));
+    function makeCelestialLayer(isSun) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = TEXTURE_SIZE;
+        const context = canvas.getContext('2d');
+        const texture = track(new T.CanvasTexture(canvas));
+        texture.colorSpace = T.SRGBColorSpace;
+        const material = track(new T.MeshBasicMaterial({
+            map: texture, color: 0xffffff, toneMapped: false, fog: false,
+            transparent: true, depthWrite: false, depthTest: true, opacity: 0
+        }));
+        const mesh = new T.Mesh(celestialGeometry, material);
+        mesh.position.z = -98;
+        mesh.renderOrder = isSun ? -95 : -94.5;
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        camera.add(mesh);
+        return {isSun, context, texture, material, mesh, key:'', state:null};
+    }
+    const celestialLayers = [makeCelestialLayer(true), makeCelestialLayer(false)];
+    function updateCelestialTexture(layer, visualDay, twilight) {
+        const {isSun, state} = layer;
+        if (!state?.visible) return;
+        const eclipse = worldCalendar.eclipse;
+        const ownEclipse = eclipse.family === (isSun ? 'solar' : 'lunar') ? eclipse : NO_ECLIPSE;
+        const warmth = isSun ? Math.max(twilight?.warmth ?? 0, .65 * (1 - T.MathUtils.clamp((state.elevation - .21) / .64, 0, 1))) : 0;
+        const style = celestialStyle({sun: isSun, warmth,
+            phase: isSun || ownEclipse.family==='lunar' ? .5 : worldCalendar.moon.fraction,
+            eclipse: ownEclipse, south: !isSun && worldCalendar.south,
+            weather: currentWeather, filtered: isSun && !visualDay});
+        const key = JSON.stringify(style);
+        if (key === layer.key) return;
+        const data = layer.context.createImageData(TEXTURE_SIZE, TEXTURE_SIZE);
+        data.data.set(celestialPixels(style));
+        layer.context.putImageData(data, 0, 0);
+        layer.texture.needsUpdate = true;
+        layer.key = key;
+    }
 
-    const celestialBody = mesh(
-        scene,
-        new T.SphereGeometry(0.52, 32, 24),
-        celestialMaterial,
-        0, 0, 0
-    );
-
-    celestialBody.castShadow = false;
-    celestialBody.receiveShadow = false;
+    const meteorMat=track(new T.MeshBasicMaterial({color:0xe9efff,transparent:true,opacity:0,depthWrite:false,depthTest:true,toneMapped:false,fog:false}));
+    const meteorStreak=new T.Mesh(track(new T.PlaneGeometry(1,1)),meteorMat);
+    meteorStreak.renderOrder=-94;meteorStreak.frustumCulled=false;meteorStreak.visible=false;camera.add(meteorStreak);
+    let meteorAge=-1,nextMeteor=performance.now()+12000,meteorX=0,meteorY=0;
+    function updateMeteor(dt,now){
+        const allowed=worldCalendar.meteor&&!skyIsSun&&atmosphereMode!=='day'&&['clear','partly'].includes(currentWeather)&&!reduced.matches;
+        if(!allowed){const was=meteorStreak.visible;meteorStreak.visible=false;meteorAge=-1;nextMeteor=now+12000;return was;}
+        if(meteorAge<0&&now>=nextMeteor){meteorAge=0;meteorX=.15+Math.random()*.55;meteorY=.70+Math.random()*.18;nextMeteor=now+22000+Math.random()*18000;}
+        if(meteorAge<0)return false;
+        meteorAge+=dt;const was=meteorStreak.visible;
+        if(meteorAge>.9){meteorAge=-1;meteorStreak.visible=false;return was;}
+        const w=(camera.right-camera.left)/(2*camera.zoom),h=(camera.top-camera.bottom)/(2*camera.zoom);
+        meteorStreak.position.set(w*(meteorX-meteorAge*.42),h*(meteorY-meteorAge*.25),-98);
+        meteorStreak.scale.set(Math.min(w,h)*.095,Math.min(w,h)*.003,1);meteorStreak.rotation.z=.55;
+        meteorMat.opacity=Math.sin(Math.PI*meteorAge/.9)*.8;meteorStreak.visible=true;return true;
+    }
+    let skyIsSun = true;
+    function updateCelestialSky() {
+        const halfWidth = (camera.right - camera.left) / (2 * camera.zoom);
+        const halfHeight = (camera.top - camera.bottom) / (2 * camera.zoom);
+        for (const layer of celestialLayers) {
+            const {state, material, mesh, isSun} = layer;
+            mesh.visible = Boolean(state?.visible && material.opacity > .005);
+            if (!mesh.visible) continue;
+            const p = skyProjection(state, angle, halfWidth, halfHeight);
+            const radius = Math.min(halfWidth, halfHeight) * (isSun ? .047 : .037) * TEXTURE_SCALE;
+            mesh.position.set(p.x, p.y, -98);
+            mesh.scale.set(radius, radius, 1);
+        }
+    }
 
     // Reactive celestial navigation
 
@@ -1485,55 +1948,72 @@ function createWorld(T) {
 
     // Architectural night environment
 
-    // Lightweight decorative star field
-    const starPositions = [];
-
-    let starSeed = 42;
-
-    function starRandom() {
-        starSeed = (starSeed * 1664525 + 1013904223) >>> 0;
-        return starSeed / 4294967296;
+    // Decorative sky: three size classes and varied stellar colours, no external textures.
+    const dotCanvas=document.createElement('canvas');dotCanvas.width=dotCanvas.height=32;
+    const dotContext=dotCanvas.getContext('2d'),dotGradient=dotContext.createRadialGradient(16,16,0,16,16,16);
+    dotGradient.addColorStop(0,'rgba(255,255,255,1)');dotGradient.addColorStop(.24,'rgba(255,255,255,.92)');dotGradient.addColorStop(.58,'rgba(255,255,255,.28)');dotGradient.addColorStop(1,'rgba(255,255,255,0)');
+    dotContext.fillStyle=dotGradient;dotContext.fillRect(0,0,32,32);
+    const dotTexture=track(new T.CanvasTexture(dotCanvas));
+    const nightStars=new T.Group();nightStars.position.z=-90;nightStars.visible=false;
+    const starMaterial=track(new T.PointsMaterial({color:0xffffff,size:1.55,map:dotTexture,vertexColors:true,sizeAttenuation:false,transparent:true,opacity:.75,depthWrite:false,toneMapped:false,fog:false}));
+    const starMaterials=[starMaterial];
+    for(const [i,group] of starField().entries()){
+        const geometry=track(new T.BufferGeometry()),positions=[],colors=[];
+        for(const star of group){positions.push(star.x,star.y,0);const c=new T.Color(star.color);colors.push(c.r,c.g,c.b);}
+        geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        const material=i===0?starMaterial:track(starMaterial.clone());material.size=[1.55,2.25,3.35][i];if(i)starMaterials.push(material);
+        const points=new T.Points(geometry,material);points.frustumCulled=false;points.renderOrder=-89;nightStars.add(points);
     }
-
-    for (let i = 0; i < 180; i++) {
-        starPositions.push(
-            starRandom() * 2 - 1,
-            starRandom() * 2 - 1,
-            0
-        );
+    scene.add(camera);camera.add(nightStars);
+    // One procedural Galactic band, sharing the existing soft dot texture.
+    const galaxyGeometry=track(new T.BufferGeometry());
+    const galaxyPositions=new T.BufferAttribute(new Float32Array(GALACTIC_SAMPLES*3),3);
+    const galaxyColors=new T.BufferAttribute(new Float32Array(GALACTIC_SAMPLES*3),3);
+    galaxyGeometry.setAttribute('position',galaxyPositions);galaxyGeometry.setAttribute('color',galaxyColors);
+    galaxyGeometry.setDrawRange(0,0);
+    const galaxyMaterial=track(new T.PointsMaterial({color:0xffffff,size:6.5,map:dotTexture,vertexColors:true,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,toneMapped:false,fog:false,blending:T.AdditiveBlending}));
+    const galaxy=new T.Points(galaxyGeometry,galaxyMaterial);galaxy.visible=false;galaxy.frustumCulled=false;galaxy.renderOrder=-91;camera.add(galaxy);
+    let galaxyKey='',galaxyProjectionKey='',galaxySamples=[];
+    function updateGalaxy(w,h){
+        const location=worldCalendar.astronomyLocation, instant=worldCalendar.clock?.instant;
+        const opacity=galacticOpacity({sunAltitude:worldCalendar.positions?.sun?.altitude,moonAltitude:worldCalendar.positions?.moon?.altitude,moonIllumination:worldCalendar.moon?.illumination,weather:currentWeather,mode:atmosphereMode,manual:worldCalendar.eclipse.manual});
+        if(!galaxyToggle.checked||!location||!instant||!opacity){galaxy.visible=false;galaxyKey='';galaxyProjectionKey='';galaxySamples=[];galaxyGeometry.setDrawRange(0,0);return;}
+        const key=[Math.floor(instant.getTime()/60000),location.latitude,location.longitude].join(':');
+        if(key!==galaxyKey){galaxyKey=key;galaxySamples=galacticAt(instant,location);}
+        const projectionKey=[key,angle,w,h].join(':');
+        if(projectionKey!==galaxyProjectionKey){
+        galaxyProjectionKey=projectionKey;
+        for(let i=0;i<galaxySamples.length;i++){
+            const sample=galaxySamples[i],p=skyProjection(sample,angle,w,h),v=sample.intensity;
+            galaxyPositions.setXYZ(i,p.x,p.y,-94);galaxyColors.setXYZ(i,v*.62,v*.75,v);
+        }
+        galaxyPositions.needsUpdate=true;galaxyColors.needsUpdate=true;galaxyGeometry.setDrawRange(0,galaxySamples.length);
+        }
+        galaxyMaterial.opacity=opacity;galaxy.visible=galaxySamples.length>0;
     }
-
-    const starGeometry = track(
-        new T.BufferGeometry()
-    );
-
-    starGeometry.setAttribute(
-        'position',
-        new T.Float32BufferAttribute(starPositions, 3)
-    );
-
-    const starMaterial = track(
-        new T.PointsMaterial({
-            color: 0xe0e9fa,
-            size: 1.6,
-            sizeAttenuation: false,
-            transparent: true,
-            opacity: 0.75,
-            depthWrite: false,
-            toneMapped: false
-        })
-    );
-
-    const nightStars = new T.Points(
-        starGeometry, starMaterial
-    );
-
-    nightStars.position.z = -90;
-    nightStars.frustumCulled = false;
-    nightStars.visible = false;
-
-    scene.add(camera);
-    camera.add(nightStars);
+    const planetGeometry=track(new T.BufferGeometry());planetGeometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0],3));
+    const planetLayers=new Map(planets.map(p=>{const mat=track(new T.PointsMaterial({color:p.color,size:p.size,map:dotTexture,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,toneMapped:false,fog:false}));const point=new T.Points(planetGeometry,mat);point.visible=false;point.frustumCulled=false;point.renderOrder=-88;camera.add(point);return [p.id,point];}));
+    // Separate named catalogue points, sharing the existing dot texture and geometry.
+    const stellarLayers=new Map(brightStars.map(p=>{const mat=track(new T.PointsMaterial({color:p.color,size:p.size,map:dotTexture,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,toneMapped:false,fog:false}));const point=new T.Points(planetGeometry,mat);point.visible=false;point.frustumCulled=false;point.renderOrder=-88;camera.add(point);return [p.id,point];}));
+    const asterismLayers=new Map(asterisms.map(a=>{const geometry=track(new T.BufferGeometry());geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(12),3));const material=track(new T.LineBasicMaterial({color:0xc2b38b,transparent:true,opacity:0,depthWrite:false,toneMapped:false,fog:false}));const line=new T.Line(geometry,material);line.visible=false;line.frustumCulled=false;line.renderOrder=-88;camera.add(line);return [a.id,line];}));
+    function updatePlanetField(){
+        for(const point of planetLayers.values())point.visible=false;
+        const visible=planetVisibility(worldCalendar.eclipse.manual?null:worldCalendar.planetPositions,worldCalendar.positions?.sun?.altitude,currentWeather,atmosphereMode);
+        const w=(camera.right-camera.left)/(2*camera.zoom),h=(camera.top-camera.bottom)/(2*camera.zoom);
+        updateGalaxy(w,h);
+        for(const body of visible){const point=planetLayers.get(body.id),p=skyProjection(body,angle,w,h);point.position.set(p.x,p.y,-92);point.material.opacity=body.opacity;point.visible=true;}
+        const stars=stellarVisibility(worldCalendar.stars||[],worldCalendar.positions?.sun?.altitude,currentWeather,atmosphereMode,worldCalendar.eclipse.manual);
+        for(const point of stellarLayers.values())point.visible=false;
+        for(const body of stars){const point=stellarLayers.get(body.id),p=skyProjection(body,angle,w,h);point.position.set(p.x,p.y,-92);point.material.opacity=body.opacity;point.visible=true;}
+        for(const line of asterismLayers.values())line.visible=false;
+        if(asterismToggle.checked)for(const path of asterismPaths(stars,body=>skyProjection(body,angle,w,h))){
+            const line=asterismLayers.get(path.id),pos=line.geometry.attributes.position;
+            path.points.forEach((p,i)=>pos.setXYZ(i,p.x,p.y,-92.1));line.geometry.setDrawRange(0,path.points.length);pos.needsUpdate=true;line.material.opacity=path.opacity;line.visible=true;
+        }
+        // Keep a subtle, explicitly decorative background behind the named stars.
+        for(const material of starMaterials.slice(1))material.opacity=starMaterial.opacity;
+        for(const points of nightStars.children)points.visible=!(stars.length&&points.material.size>2.3);
+    }
 
     // Atmospheric sky, independent of the scene geometry.
     const skyCanvas = document.createElement('canvas');
@@ -1553,6 +2033,10 @@ function createWorld(T) {
     cloudCanvas.width = 1024;
     cloudCanvas.height = 512;
     const cloudCtx = cloudCanvas.getContext('2d');
+    const cloudRaster = document.createElement('canvas');
+    cloudRaster.width = CLOUD_WIDTH; cloudRaster.height = CLOUD_HEIGHT;
+    const cloudRasterCtx = cloudRaster.getContext('2d');
+    let cloudFieldKind = '', cloudMask = null;
     const cloudTexture = track(new T.CanvasTexture(cloudCanvas));
     cloudTexture.colorSpace = T.SRGBColorSpace;
     cloudTexture.wrapS = T.RepeatWrapping;
@@ -1563,7 +2047,7 @@ function createWorld(T) {
     const cloudLayer = new T.Mesh(track(new T.PlaneGeometry(2,2)), cloudMaterial);
     cloudLayer.position.z = -97;
     cloudLayer.frustumCulled = false;
-    cloudLayer.renderOrder = -90;
+    cloudLayer.renderOrder = -85; // Clouds also veil stars and planets, before the weather transition.
     cloudLayer.visible = false;
     camera.add(cloudLayer);
     let cloudWind = 0;
@@ -1588,6 +2072,11 @@ function createWorld(T) {
 
     // Continuous solar twilight
     function twilightState() {
+        const altitude=worldCalendar.positions?.sun?.altitude;
+        if(Number.isFinite(altitude)&&!worldCalendar.eclipse.manual){
+            const smooth=(v,a,b)=>{const t=T.MathUtils.clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+            return {daylight:smooth(altitude,-8,12),warmth:smooth(altitude,-4,1)*(1-smooth(altitude,1,14)),blue:smooth(altitude,-12,-5)*(1-smooth(altitude,-5,1)),body:smooth(Math.abs(altitude),0,3)};
+        }
         const solar = atmosphereSolar;
         if (solar.duration === 0) return { daylight: 0, warmth: 0, blue: 0, body: 1 };
         if (solar.duration === 1440) return { daylight: 1, warmth: 0, blue: 0, body: 1 };
@@ -1614,8 +2103,8 @@ function createWorld(T) {
 
     function twilightSky(kind, state) {
         const pairs = {
-            clear: ['#0d192b','#253e55','#a8c9dd','#f0eadc'],
-            partly: ['#0d192b','#253e55','#a8c9dd','#f0eadc'],
+            clear: ['#081527','#263e56','#82b4d2','#ede8da'],
+            partly: ['#081527','#263e56','#82b4d2','#ede8da'],
             cloudy: ['#243347','#53616d','#a7b3bd','#e0e3de'],
             rain: ['#182638','#45576b','#8495a4','#c7d0d5'],
             storm: ['#080e1a','#263044','#26354d','#657384'],
@@ -1636,19 +2125,19 @@ function createWorld(T) {
     function applyTwilightLighting(state) {
         const d = state.daylight;
         const w = state.warmth;
-        sun.intensity = T.MathUtils.lerp(.95, 2.5, d) * (1 - .55 * (1 - state.body));
+        sun.intensity = T.MathUtils.lerp(.42, 2.5, d) * (1 - .55 * (1 - state.body));
         sun.color.copy(solarColor(0xb9cfff, 0xffe9c8, d)).lerp(new T.Color(0xffa65e), w * .85);
-        ambient.intensity = T.MathUtils.lerp(1.15, 1.8, d);
+        ambient.intensity = T.MathUtils.lerp(.82, 1.8, d);
         ambient.color.copy(solarColor(0x91abd8, 0xfff8e8, d)).lerp(new T.Color(0xf6c0a3), w * .45);
         ambient.groundColor.copy(solarColor(0x344653, 0x83978a, d));
-        artificialLight.intensity = .18 * (1 - d);
+        artificialLight.intensity = .20 * (1 - d);
     }
 
     function applyTwilightDecorations(state, intensity) {
         const strength = 1.4 * (1 - state.daylight);
         lampGlass.color.copy(solarColor(0xe0ddce, 0xffdeb0, 1 - state.daylight));
         lampGlass.emissiveIntensity = strength * intensity;
-        glowMaterial.opacity = Math.min(1, strength * .5 * intensity);
+        glowMaterial.opacity = Math.min(1, strength * .38 * intensity);
         pathGlows.visible = glowMaterial.opacity > .005;
     }
 
@@ -1665,60 +2154,45 @@ function createWorld(T) {
             scene.fog = null;
         }
         const [direct, fill, visibility, clouds] = weatherProfiles[kind];
-        if (kind === 'fog' && atmosphereMode === 'auto') {
+        if (kind === 'fog' && atmosphereMode === 'auto' && worldCalendar.eclipse.family==='none') {
             atmosphericFog.color.copy(solarColor(0x536575, 0xd5dfe0, twilightState().daylight));
         }
         sun.intensity *= direct;
         ambient.intensity *= fill;
-        celestialMaterial.transparent = visibility < 1;
-        celestialMaterial.opacity = visibility;
-        celestialMaterial.depthWrite = visibility === 1;
+        for (const layer of celestialLayers) layer.material.opacity = visibility * (layer.state?.opacity ?? 0);
         nightStars.visible = nightStars.visible && (kind === 'clear' || kind === 'partly');
         starMaterial.opacity = kind === 'partly' ? .35 : .75;
         mount.dataset.weather = kind;
         updateWindVisuals(kind); updateWetSurfaces(kind, actualDay, visualDay); updateRainRipples(kind, actualDay, visualDay); updateSnowCover(kind);
-        const solarKey = atmosphereMode === "auto" ? Object.values(twilightState()).slice(0, 3).map(n => n.toFixed(2)).join(":") : "fixed"; const key = `${kind}:${actualDay}:${visualDay}:${solarKey}`;
+        const naturalTwilight=atmosphereMode==='auto'&&worldCalendar.eclipse.family==='none';
+        const solarKey = naturalTwilight ? Object.values(twilightState()).slice(0, 3).map(n => n.toFixed(2)).join(":") : "fixed"; const key = `${kind}:${actualDay}:${visualDay}:${solarKey}`;
         if (key === lastSky) return;
         lastSky = key;
         const palette = visualDay
-            ? (actualDay ? ['#a8c9dd','#f0eadc'] : ['#b2b9c9','#e3d6c1'])
-            : (actualDay ? ['#34444f','#66717a'] : ['#0d192b','#253e55']);
+            ? (actualDay ? ['#82b4d2','#ede8da'] : ['#b2b9c9','#e3d6c1'])
+            : (actualDay ? ['#34444f','#66717a'] : ['#081527','#263e56']);
         const severe = kind === 'storm' || kind === 'rain';
         const colors = kind === 'fog' ? (visualDay ? ['#d0dbde','#e0e7e7'] : ['#435463','#667581']) : kind === 'clear' || kind === 'partly' ? palette
             : visualDay ? (severe ? (kind === 'storm' ? ['#26354d','#657384'] : ['#8495a4','#c7d0d5']) : ['#a7b3bd','#e0e3de'])
             : (severe ? (kind === 'storm' ? ['#080e1a','#263044'] : ['#182638','#45576b']) : ['#243347','#53616d']);
         const gradient = skyCtx.createLinearGradient(0,0,0,512);
-        const solarColors = atmosphereMode === "auto" ? twilightSky(kind, twilightState()) : colors; gradient.addColorStop(0,solarColors[0]);
+        const solarColors = naturalTwilight ? twilightSky(kind, twilightState()) : colors; gradient.addColorStop(0,solarColors[0]);
+        // A richer zenith and gradual horizon haze, without changing cloud density.
+        if (kind === 'clear' || kind === 'partly') {
+            gradient.addColorStop(.42, '#' + solarColor(solarColors[0], solarColors[1], .32).getHexString());
+            gradient.addColorStop(.78, '#' + solarColor(solarColors[0], solarColors[1], .73).getHexString());
+        }
         gradient.addColorStop(1,solarColors[1]);
         skyCtx.fillStyle = gradient;
         skyCtx.fillRect(0,0,1024,512);
         cloudCtx.clearRect(0,0,1024,512);
         cloudLayer.visible = clouds > 0;
-        for (let i=0;i<clouds;i++) {
-            const x = (137 + i*239) % 1024;
-            const y = 30 + (i*71)%195;
-            for (const shift of [-1024,0,1024]) {
-            cloudCtx.save();
-            cloudCtx.translate(x+shift,y);
-            cloudCtx.scale(1.9,.55);
-            const cloud = cloudCtx.createRadialGradient(0,0,8,0,0,105);
-            const cloudDay = severe ? (kind === 'storm' ? 'rgba(24,33,49,.85)' : 'rgba(105,119,132,.42)') : 'rgba(255,255,255,.84)';
-            let cloudTint = visualDay ? cloudDay : 'rgba(117,137,160,.38)';
-            if (atmosphereMode === 'auto') {
-                const state = twilightState();
-                const dayColor = severe ? (kind === 'storm' ? 0x182131 : 0x697784) : 0xffffff;
-                const c = solarColor(0x7589a0, dayColor, state.daylight);
-                if (!severe) c.lerp(new T.Color(0xffc7aa), state.warmth * .55);
-                const rgb = c.getHex();
-                const alpha = T.MathUtils.lerp(.38, kind === 'rain' ? .42 : .84, state.daylight);
-                cloudTint = `rgba(${rgb >> 16},${(rgb >> 8) & 255},${rgb & 255},${alpha})`;
-            }
-            cloud.addColorStop(0, cloudTint);
-            cloud.addColorStop(1,'rgba(125,145,165,0)');
-            cloudCtx.fillStyle = cloud;
-            cloudCtx.fillRect(-105,-105,210,210);
-            cloudCtx.restore();
-            }
+        if (cloudLayer.visible) {
+            if (cloudFieldKind !== kind) { cloudMask = cloudField(kind); cloudFieldKind = kind; }
+            const state = naturalTwilight ? twilightState() : {daylight: visualDay ? 1 : 0, warmth: 0};
+            const pixels = cloudPixels(kind, cloudMask, state.daylight, state.warmth);
+            cloudRasterCtx.putImageData(new ImageData(pixels, CLOUD_WIDTH, CLOUD_HEIGHT), 0, 0);
+            cloudCtx.drawImage(cloudRaster, 0, 0, cloudCanvas.width, cloudCanvas.height);
         }
         cloudTexture.needsUpdate = true;
         
@@ -1783,11 +2257,11 @@ function createWorld(T) {
     }
 
     function lampInstances(geometry, material, height) {
-        const instances = new T.InstancedMesh(
+        const instances = track(new T.InstancedMesh(
             track(geometry),
             material,
             lampPositions.length
-        );
+        ));
 
         const matrix = new T.Matrix4();
 
@@ -1851,11 +2325,11 @@ function createWorld(T) {
     );
 
     glowGradient.addColorStop(
-        0, 'rgba(255,215,145,0.70)'
+        0, 'rgba(255,215,145,0.58)'
     );
 
     glowGradient.addColorStop(
-        0.35, 'rgba(255,205,120,0.35)'
+        0.42, 'rgba(255,205,120,0.29)'
     );
 
     glowGradient.addColorStop(
@@ -2157,9 +2631,11 @@ function createWorld(T) {
     let snowAmount = 0;
     let snowTarget = 0;
     let snowTimer = null;
+    lifetime.defer(stopSnowTimer);
     let lastSnowTick = 0;
 
     function renderSnowCover() {
+        calendarScene.setSnowAmount(snowAmount);
 
         snowMaterial.opacity =
             snowAmount * 0.97;
@@ -2189,7 +2665,7 @@ function createWorld(T) {
 
         lastSnowTick = now;
 
-        if (document.hidden) return;
+        if (lifetime.closed || document.hidden || $('experience').hidden) return;
 
         if (reduced.matches) {
             snowAmount = snowTarget;
@@ -2252,7 +2728,7 @@ function createWorld(T) {
 
         if (snowTimer === null) {
             snowTimer = setInterval(
-                advanceSnow, 100
+                lifetime.guard(advanceSnow, handleWorldFailure), 100
             );
         }
     }
@@ -2269,6 +2745,7 @@ function createWorld(T) {
     const rippleMatrix = new T.Matrix4();
 
     let rippleTimer = null;
+    lifetime.defer(stopRainRipples);
     let rippleKind = null;
     let rippleStart = 0;
 
@@ -2326,7 +2803,7 @@ function createWorld(T) {
 
     function animateRainRipples() {
 
-        if (document.hidden) return;
+        if (lifetime.closed || document.hidden || $('experience').hidden) return;
 
         if (reduced.matches) {
 
@@ -2427,7 +2904,7 @@ function createWorld(T) {
         animateRainRipples();
 
         rippleTimer = setInterval(
-            animateRainRipples, 80
+            lifetime.guard(animateRainRipples, handleWorldFailure), 80
         );
     }
 
@@ -2456,6 +2933,7 @@ function createWorld(T) {
 
         base.roughness =
             0.85 - wetness * 0.40;
+        foundationFinish.roughness=base.roughness;
 
         ringStone.roughness =
             0.90 - wetness * 0.65;
@@ -2516,18 +2994,22 @@ function createWorld(T) {
         pathGlows.visible = lampsOn;
 
         glowMaterial.opacity = lampsOn
-            ? Math.min(1, strength * 0.50 * intensity)
+            ? Math.min(1, strength * 0.38 * intensity)
             : 0;
     }
 
 
-    function setAtmosphere(mode, minute, brightness, solar = solarWindow(new Date(), null)) {
+    function setAtmosphere(mode, minute, brightness, solar = solarWindow(new Date(), null), calendar = calendarState()) {
         if (!Number.isFinite(minute)) return;
+        const nextKey=[dateKey(calendar.date),calendar.season,calendar.south,calendar.liturgical?.season.id,calendar.liturgical?.event?.id,calendar.liturgical?.weeks,calendar.cultural?.id,calendar.moon.fraction.toFixed(3),eclipseKey(calendar.eclipse),calendar.positions?JSON.stringify(calendar.positions):'approx',JSON.stringify(calendar.planetPositions),JSON.stringify(calendar.stars),galaxyToggle.checked,asterismToggle.checked,calendar.astronomyLocation?.latitude,calendar.astronomyLocation?.longitude,Math.floor(calendar.clock.instant.getTime()/60000)].join(':');
+        const changed=nextKey!==calendarKey;
+        worldCalendar=calendar; calendarKey=nextKey;
+        calendarScene.update(worldCalendar,currentWeather);
 
         if (
             mode === atmosphereMode &&
             minute === atmosphereMinute &&
-            brightness === atmosphereBrightness && solar.key === atmosphereSolar.key) return;
+            brightness === atmosphereBrightness && solar.key === atmosphereSolar.key && !changed) return;
 
         atmosphereMode = mode;
         atmosphereMinute = minute;
@@ -2548,6 +3030,9 @@ function createWorld(T) {
 
         lastCameraAngle = angle;
 
+        if (worldCalendar.positions && !worldCalendar.eclipse.manual) {
+            celestialOffset=0;renderedOffset=0;return;
+        }
         if (!reduced.matches) {
             celestialOffset = wrapAngle(
                 celestialOffset + delta * celestialFollow
@@ -2622,6 +3107,7 @@ function createWorld(T) {
     function weatherLightState() {
         return {
             sun: sun.intensity, ambient: ambient.intensity,
+            shadow: sun.shadow.intensity,
             artificial: artificialLight.intensity,
             sunColor: sun.color.clone(), ambientColor: ambient.color.clone(),
             ground: ambient.groundColor.clone(),
@@ -2632,6 +3118,7 @@ function createWorld(T) {
     function blendWeatherLights(from, to, t) {
         const mix = T.MathUtils.lerp;
         sun.intensity = mix(from.sun, to.sun, t);
+        sun.shadow.intensity = mix(from.shadow, to.shadow, t);
         ambient.intensity = mix(from.ambient, to.ambient, t);
         artificialLight.intensity = mix(from.artificial, to.artificial, t);
         sun.color.copy(from.sunColor).lerp(to.sunColor, t);
@@ -2657,6 +3144,7 @@ function createWorld(T) {
         const changed = displayedWeather !== null && displayedWeather !== currentWeather;
         if (changed && !reduced.matches && !document.hidden) {
             captureWeatherSky();
+            transitionMaterial.color.copy(skyMaterial.color);
             weatherTransition = { from: weatherLightState(), to: null, start: performance.now() };
             transitionMaterial.opacity = 1;
             transitionSky.visible = true;
@@ -2677,19 +3165,23 @@ function createWorld(T) {
     function computeAtmosphere() {
         const minute = atmosphereMinute;
 
-        const { actualDay, progress } =
-            solarPhase(minute, atmosphereSolar);
+        const phase = solarPhase(minute, atmosphereSolar);
+        const eclipse=worldCalendar.eclipse;
+        const real=(!eclipse.manual&&worldCalendar.positions)||null;
+        const actualDay=real ? real.sun.altitude>=-.833 : eclipse.family==='none' ? phase.actualDay : eclipse.family==='solar';
+        const body=real?(actualDay?real.sun:real.moon):null;
+        const progress=eclipse.manual ? .5 : phase.progress;
 
         const visualDay =
             atmosphereMode === 'auto'
                 ? actualDay
                 : atmosphereMode === 'day';
-const azimuth = T.MathUtils.degToRad(
+const azimuth = body ? T.MathUtils.degToRad(body.azimuth) : Number.isFinite(eclipse.azimuth) ? T.MathUtils.degToRad(eclipse.azimuth) + celestialOffset : T.MathUtils.degToRad(
             -130 + progress * 180 +
             (actualDay ? 0 : 180)
         ) + celestialOffset;
 
-        const elevation = T.MathUtils.degToRad(
+        const elevation = body ? T.MathUtils.degToRad(body.altitude) : Number.isFinite(eclipse.altitude) ? T.MathUtils.degToRad(T.MathUtils.clamp(eclipse.altitude,6,85)) : T.MathUtils.degToRad(
             T.MathUtils.clamp(
                 (atmosphereMode === "auto" ? 6 + 44 * Math.sin(progress * Math.PI) : 20 + 30 * Math.sin(progress * Math.PI))
                 + 6 * Math.sin(celestialOffset),
@@ -2698,11 +3190,7 @@ const azimuth = T.MathUtils.degToRad(
             )
         );
 
-        const direction = new T.Vector3(
-            Math.cos(elevation) * Math.sin(azimuth),
-            Math.sin(elevation),
-            Math.cos(elevation) * Math.cos(azimuth)
-        );
+        const direction = new T.Vector3(...directionFromAzimuth(azimuth, elevation));
 
         const intensity =
             atmosphereBrightness === 'soft' ? 0.80 :
@@ -2754,39 +3242,48 @@ const azimuth = T.MathUtils.degToRad(
             // Natural moonlight
             scene.background.setHex(0x172638);
 
-            sun.intensity = 0.95;
-            ambient.intensity = 1.15;
+            sun.intensity = 0.42;
+            ambient.intensity = 0.82;
 
             ambient.color.setHex(0x91abd8);
             ambient.groundColor.setHex(0x344653);
 
-            artificialLight.intensity = 0.18;
+            artificialLight.intensity = 0.20;
         }
 
-        const twilight = atmosphereMode === "auto" ? twilightState() : null; if (twilight) applyTwilightLighting(twilight); sun.intensity *= intensity;
+        const twilight = atmosphereMode === "auto" && eclipse.family==='none' ? twilightState() : null; if (twilight) applyTwilightLighting(twilight);
+        // Reduce shadow contrast at night; keep normal daylight shadows.
+        sun.shadow.intensity = twilight ? T.MathUtils.lerp(.35, 1, twilight.daylight)
+            : actualDay ? (visualDay ? 1 : .50) : .35;
+        if(actualDay && visualDay){const color={spring:0xfff0d7,summer:0xffdfb8,autumn:0xffe0c3,winter:0xe4edff}[worldCalendar.season];sun.color.lerp(new T.Color(color),.12);}
+        if(!actualDay && atmosphereMode==='auto' && !visualDay) sun.intensity *= eclipse.family==='lunar'?1:.35+.65*worldCalendar.moon.illumination;
+        sun.intensity *= intensity;
         ambient.intensity *= intensity;
         artificialLight.intensity *= intensity; updateNightEnvironment(actualDay, visualDay, intensity); if (twilight) applyTwilightDecorations(twilight, intensity);
 
-        // The celestial body reflects the simulated time
-        celestialBody.position
-            .copy(direction)
-            .multiplyScalar(13);
-
-        celestialBody.scale.setScalar(
-            actualDay ? 1 : 0.82
-        );
-
-        celestialMaterial.color.setHex(
-            actualDay
-                ? (visualDay ? 0xffd477 : 0xc9a96e)
-                : 0xe0e9fa
-        );
+        // A separate display layer for each body; the dominant light still uses one shadow map.
+        skyIsSun = actualDay;
+        const bodies = skyBodies({positions:real,eclipse,moon:worldCalendar.moon,actualDay,visualDay,azimuth,elevation,twilight});
+        celestialLayers[0].state=bodies.sun;
+        celestialLayers[1].state=bodies.moon;
+        if(body && body.altitude < (actualDay?-.833:0)) sun.intensity=0;
+        if(actualDay||atmosphereMode==='day'||!worldCalendar.meteor||!['clear','partly'].includes(currentWeather)){meteorStreak.visible=false;meteorAge=-1;}
+        for(const layer of celestialLayers) updateCelestialTexture(layer, visualDay, twilight);
         updateWeatherVisuals(actualDay, visualDay);
+        calendarScene.update(worldCalendar,currentWeather);
         setChapterLighting(actualDay, visualDay, twilight, intensity);
+        const eclipseLight=eclipseLighting(eclipse);
+        if(eclipse.family!=='lunar'||!actualDay) sun.intensity*=eclipseLight.direct;ambient.intensity*=eclipseLight.ambient;
+        skyMaterial.color.setRGB(eclipseLight.sky,eclipseLight.sky,eclipseLight.sky);
+        cloudMaterial.color.setRGB(eclipseLight.sky,eclipseLight.sky,eclipseLight.sky);
+        if(eclipse.family==='solar'){
+            sun.shadow.intensity*=Math.max(.15,1-eclipseLight.dark);
+            chapterLightDemand=Math.max(chapterLightDemand,eclipseLight.dark);
+            if(eclipseLight.dark>.45){const f=eclipseLight.dark;lampGlass.color.setHex(0xffdeb0);lampGlass.emissiveIntensity=Math.max(lampGlass.emissiveIntensity,1.4*f*intensity);pathGlows.visible=true;glowMaterial.opacity=Math.max(glowMaterial.opacity,.5*f*intensity);}
+            if(eclipseLight.stars>0&&['clear','partly'].includes(currentWeather)){nightStars.visible=true;starMaterial.opacity=eclipseLight.stars;}
+        }
         if (twilight) {
-            celestialMaterial.opacity *= twilight.body;
-            celestialMaterial.transparent = celestialMaterial.opacity < 1;
-            celestialMaterial.depthWrite = celestialMaterial.opacity === 1;
+            // The sky disk remains transparent and never writes scene depth.
             const clearSky = currentWeather === 'clear' || currentWeather === 'partly';
             starMaterial.opacity *= (1 - twilight.daylight) ** 2;
             nightStars.visible = clearSky && starMaterial.opacity > .01;
@@ -2933,7 +3430,7 @@ const azimuth = T.MathUtils.degToRad(
             ctx.fillStyle = '#20382d';
             ctx.textAlign = 'center';
             ctx.font = '22px Georgia';
-            ctx.fillText('Music & Logic', 256, 28);
+            ctx.fillText(tr('Music & Logic', 'Música e lógica'), 256, 28);
 
             ctx.strokeStyle = '#35463a';
             ctx.lineWidth = 2;
@@ -2969,6 +3466,7 @@ const azimuth = T.MathUtils.degToRad(
             );
 
             sheetTexture.colorSpace = T.SRGBColorSpace;
+            sheetHeading = {ctx, texture:sheetTexture};
 
             const sheetMaterial = track(
                 new T.MeshBasicMaterial({
@@ -2987,7 +3485,7 @@ const azimuth = T.MathUtils.degToRad(
     function paintTerminal() {
         if (!terminalCanvas) return;
         const ctx = terminalCanvas.getContext('2d'); ctx.fillStyle = '#0a221e'; ctx.fillRect(0, 0, 640, 420);
-        ctx.fillStyle = '#cde6cf'; ctx.font = 'bold 25px monospace'; ctx.fillText('PENGUIN / MINI-GAME', 24, 38);
+        ctx.fillStyle = '#cde6cf'; ctx.font = 'bold 25px monospace'; ctx.fillText(tr('PENGUIN / MINI-GAME', 'PENGUIN / MINIJOGO'), 24, 38);
         for (let n = 0; n < fishing.cells.length; n++) {
             const x = 26 + (n % 5) * 64, y = 64 + Math.floor(n / 5) * 64, result = fishing.cells[n];
             ctx.fillStyle = result === 'fish' ? '#bd9a55' : result === 'empty' ? '#465e54' : '#1b4b45'; ctx.fillRect(x, y, 59, 59);
@@ -3143,6 +3641,13 @@ const azimuth = T.MathUtils.degToRad(
         apiPacket = ball(g, .13, 0, 0, 0, packetMaterial); apiPacket.visible = false;
     }
     function refreshAPI() {
+        refreshCompass();
+        if (apiLabelLanguage !== lang && sheetHeading) {
+            const {ctx,texture}=sheetHeading;
+            ctx.fillStyle='#f5efdf';ctx.fillRect(0,0,512,44);
+            ctx.fillStyle='#20382d';ctx.textAlign='center';ctx.font='22px Georgia';
+            ctx.fillText(tr('Music & Logic','Música e lógica'),256,28);texture.needsUpdate=true;
+        }
         if (apiLabelLanguage !== lang) { apiLabelLanguage = lang; for (const { c, texture, names } of apiLabels) { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 512, 128); ctx.fillStyle = '#20382d'; ctx.fillRect(0, 12, 512, 104); ctx.fillStyle = '#f1ede4'; ctx.font = 'bold 54px system-ui'; ctx.textAlign = 'center'; ctx.fillText(tr(...names), 256, 82, 480); texture.needsUpdate = true } }
         updateAPIVisual(); schedule();
     }
@@ -3160,8 +3665,11 @@ const azimuth = T.MathUtils.degToRad(
         centers.push(new T.Vector3(x, .7, z));
         const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z); scene.add(g);
         addChapterLight(g, i);
-        const tile = mat(c.color);
-        const platform = cylinder(g, 2.45, .35, 0, .04, 0, tile, i); platform.geometry.rotateY(Math.PI / 24);
+        const tile = mat(c.color, .72, .03);
+        plinth(g, 2.45, .35, .055, 0, .04, 0, tile, i);
+        // Low-profile decorative inlay on the vertical edge; no additional light.
+        const rim=mesh(g,track(new T.TorusGeometry(2.452,.012,6,96)),baseTrim,0,-.045,0);
+        rim.rotation.x=-Math.PI/2;rim.castShadow=false;rim.receiveShadow=false;
         const pathLength = Math.hypot(x, z);
         const pathAngle = Math.atan2(x, z);
 
@@ -3174,9 +3682,9 @@ const azimuth = T.MathUtils.degToRad(
 
         pathBorder.rotation.y = pathAngle;
 
-        const walkway = box(
-            scene, 0.70, 0.035, pathLength,
-            x / 2, 0.075, z / 2, pathStone, i
+        const walkway = mesh(
+            scene, spokeGeometry, pathStone,
+            x / 2, 0.075, z / 2, i
         );
 
         walkway.rotation.y = pathAngle;
@@ -3689,31 +4197,55 @@ else {
         const tex = track(new T.CanvasTexture(c2)); tex.colorSpace = T.SRGBColorSpace;
         const sign = mesh(g, new T.PlaneGeometry(.85, .43), track(new T.MeshBasicMaterial({ map: tex, toneMapped: false, side: T.DoubleSide })), 0, .36, 2.12, i); sign.rotation.x = -.35;
     });
-    let angle = .65, goalAngle = .65, target = new T.Vector3(), goal = new T.Vector3(), zoom = 1, goalZoom = 1, raf = 0, disposed = false, lastTime = 0;
+    let angle = .65, goalAngle = .65, target = new T.Vector3(), goal = new T.Vector3(), zoom = 1, goalZoom = 1, raf = 0, lastTime = 0;
+    lifetime.defer(() => { cancelAnimationFrame(raf); raf=0; lastTime=0; });
     const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
-    const clampZoom = z => T.MathUtils.clamp(z, .45, 10);
     function zoomBy(factor) { goalZoom = clampZoom(goalZoom * factor); schedule() }
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let previousFrame = 0, continuousFrame = false;
+    function resetQualitySamples() { previousFrame=0; continuousFrame=false; quality.reset(); }
+    function updateResolution(w=mount.clientWidth,h=mount.clientHeight) {
+        if (!w || !h) return;
+        const ratio=renderRatio(quality.tier,w,h,window.devicePixelRatio||1,maxBufferDimension);
+        if (renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
+        renderer.setSize(w,h,false);
+    }
+    function setGraphicsQuality(mode) {
+        quality.select(mode,performance.now()); resetQualitySamples();
+        updateResolution(); syncGraphicsQuality(quality.tier); schedule();
+    }
     function draw(now) {
-        raf = 0; if (disposed) return;
+        raf = 0; if (lifetime.closed || document.hidden || $('experience').hidden) { lastTime=0; resetQualitySamples(); return; }
+        const started=performance.now();
         const dt = lastTime ? Math.min(50, now - lastTime) : 16.67; lastTime = now;
         const blend = reduced.matches ? 1 : 1 - Math.exp(-dt / 145);
         target.lerp(goal, blend); zoom += (goalZoom - zoom) * blend; angle += wrapAngle(goalAngle - angle) * (reduced.matches ? 1 : 1 - Math.exp(-dt / 85));
         const moving = target.distanceTo(goal) > .008 || Math.abs(zoom - goalZoom) > .002 || Math.abs(wrapAngle(goalAngle - angle)) > .002;
         if (!moving) { target.copy(goal); zoom = goalZoom; angle = goalAngle; lastTime = 0 }
         syncAtmosphere(now); camera.zoom = zoom; camera.updateProjectionMatrix();
-        camera.position.set(target.x + Math.sin(angle) * 24, target.y + 23, target.z + Math.cos(angle) * 24); camera.lookAt(target); updateStarField(); transitionSky.scale.copy(weatherSky.scale); updateAPIVisual(); const transitioning = advanceWeatherTransition(now); const chapterLightingMoving = advanceChapterLighting(dt); renderer.render(scene, camera);
+        camera.position.set(target.x + Math.sin(angle) * CAMERA_DISTANCE, target.y + CAMERA_HEIGHT, target.z + Math.cos(angle) * CAMERA_DISTANCE); camera.lookAt(target); updateStarField(); updateCelestialSky(); transitionSky.scale.copy(weatherSky.scale); updateAPIVisual(); const transitioning = advanceWeatherTransition(now); const chapterLightingMoving = advanceChapterLighting(dt); updatePlanetField(); renderer.render(scene, camera);
         let keysMoving = false; for (const key of pianoKeys.values()) { if (key.until) { if (now >= key.until) { key.obj.material = key.material; key.obj.position.y = key.y; key.until = 0; schedule() } else keysMoving = true } }
-        if (moving || keysMoving || transitioning || chapterLightingMoving) schedule();
+        const ongoing=moving || keysMoving || transitioning || chapterLightingMoving;
+        if (quality.sample(now,now-previousFrame,performance.now()-started,continuousFrame)) {
+            updateResolution(); syncGraphicsQuality(quality.tier); schedule();
+        }
+        previousFrame=now; continuousFrame=ongoing;
+        if (ongoing) schedule();
     }
-    function schedule() { if (!disposed && !raf) raf = requestAnimationFrame(draw) }
+    const guardedDraw = lifetime.guard(draw, handleWorldFailure);
+    function schedule() { if (!lifetime.closed && !document.hidden && !$('experience').hidden && !raf) raf = requestAnimationFrame(guardedDraw) }
+    function visibilityFrame() {
+        if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf=0; lastTime=0; resetQualitySamples(); }
+        else schedule();
+    }
+    lifetime.listen(document,'visibilitychange',visibilityFrame);
     function focus(i) {
         if (i < 0) { goal.set(0, .35, 0); goalZoom = 1.25; goalAngle = angle + wrapAngle(.65 - angle) } else { goal.copy(centers[i]); goalZoom = 2.4; goalAngle = angle + wrapAngle(Math.atan2(-centers[i].x, -centers[i].z) + .35 - angle) }
         chapterLightFocus = i;
         markers.forEach((m, j) => { m.visible = j === i; }); schedule();
     }
-    function resize() { const w = mount.clientWidth, h = mount.clientHeight; if (!w || !h) return; const aspect = w / h, half = Math.max(12.7, 12.7 / aspect); camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half; renderer.setSize(w, h, false); schedule() }
-    const obs = new ResizeObserver(resize); obs.observe(mount);
+    function resize() { if (lifetime.closed) return; const w = mount.clientWidth, h = mount.clientHeight; if (!w || !h) return; const aspect = w / h, half = Math.max(12.7, 12.7 / aspect); camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half; resetQualitySamples(); updateResolution(w,h); schedule() }
+    const obs = new ResizeObserver(lifetime.guard(resize, handleWorldFailure)); lifetime.defer(() => obs.disconnect()); obs.observe(mount);
     const ray = new T.Raycaster(), pointer = new T.Vector2();
     function pressNote(midi) {
         const key = pianoKeys.get(midi); if (!key) return;
@@ -3747,47 +4279,125 @@ else {
         // A second click opens the exhibit without resetting the camera.
         openDetail();
     }
-    function lost(e) { e.preventDefault(); exit(); $('entry-status').textContent = tr('3D rendering stopped. The reading view remains available.', 'A renderização 3D foi interrompida. A versão de leitura continua disponível.') }
+    function lost() { lifetime.fail(new Error('WebGL context lost'), handleWorldFailure); }
     const canvas = renderer.domElement, points = new Map(); let dragged = false;
-    // Left and middle mouse buttons share the same selection/orbit gesture.
-    // Suppress browser autoscroll only on the interactive canvas.
+    lifetime.defer(() => { points.clear(); });
+    // Direct manipulation interrupts any pending automatic camera movement.
+    // Wheel/pinch anchoring uses the actual view rather than a stale goal.
+    function offsetAt(x, y) {
+        return screenOffset(x, y, canvas.getBoundingClientRect(), camera.right-camera.left, camera.top-camera.bottom);
+    }
+    function manipulate(beforeX, beforeY, afterX, afterY, factor = 1) {
+        const before = offsetAt(beforeX, beforeY), after = offsetAt(afterX, afterY);
+        if (!before || !after || !Number.isFinite(factor) || factor <= 0) return;
+        const next = moveView({x:target.x, z:target.z, zoom, angle}, before, after, factor);
+        target.x = next.x; target.z = next.z;
+        goal.copy(target); zoom = goalZoom = next.zoom; goalAngle = angle;
+        schedule();
+    }
+    function updateNavigationLabel() {
+        const help = dragMode === 'pan' ? tr('3D world. Drag to move. Right-drag to rotate.', 'Mundo 3D. Arrasta para deslocar. Botão direito para rodar.') : tr('3D world. Drag to rotate. Right-drag to move.', 'Mundo 3D. Arrasta para rodar. Botão direito para deslocar.');
+        mount.setAttribute('aria-label', help + ' ' + tr('Use arrows to move, Q/E to rotate, plus/minus to zoom.','Usa as setas para deslocar, Q/E para rodar, mais/menos para zoom.'));
+    }
+    mount.tabIndex = 0;
+    mount.setAttribute('role','group');
+    updateNavigationLabel();
     function suppressMiddle(e) { if (e.button === 1) e.preventDefault() }
+    function suppressContext(e) { e.preventDefault() }
     function down(e) {
-        if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
-        if (e.pointerType === 'mouse' && e.button === 1) e.preventDefault();
+        const gesture = pointerGesture(e.pointerType, e.button, e.shiftKey, dragMode);
+        if (!gesture) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) e.preventDefault();
         if (!points.size) dragged = false;
-        points.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+        else dragged = true; // a multi-touch gesture must never pick a project
+        points.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, ...gesture });
         canvas.setPointerCapture(e.pointerId);
+        mount.dataset.dragging = gesture.pan ? 'pan' : 'orbit';
     }
     function move(e) {
         const old = points.get(e.pointerId); if (!old) return;
-        const dx = e.clientX - old.x, dy = e.clientY - old.y;
+        const dx = e.clientX - old.x;
         if (points.size === 2) {
             const other = [...points.entries()].find(([id]) => id !== e.pointerId)?.[1];
-            if (other) { const before = Math.hypot(old.x - other.x, old.y - other.y), after = Math.hypot(e.clientX - other.x, e.clientY - other.y); if (before > 8) zoomBy(after / before) }
+            if (other) {
+                const before = Math.hypot(old.x - other.x, old.y - other.y), after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+                manipulate((old.x+other.x)/2, (old.y+other.y)/2, (e.clientX+other.x)/2, (e.clientY+other.y)/2, before > 8 && after > 8 ? after/before : 1);
+                if (e.pointerType === 'touch') {
+                    const twist = twistDelta(old.x-other.x,old.y-other.y,e.clientX-other.x,e.clientY-other.y);
+                    angle -= twist; goalAngle = angle; schedule();
+                }
+            }
             dragged = true;
         } else if (points.size === 1) {
             if (Math.hypot(e.clientX - old.startX, e.clientY - old.startY) > 5) dragged = true;
-            if (dragged) { goalAngle -= dx * .008; schedule() }
-        }
+            if (dragged) {
+                if (old.pan) manipulate(old.x, old.y, e.clientX, e.clientY);
+                else { goalAngle -= dx * .008; schedule() }
+            }
+        } else dragged = true;
         points.set(e.pointerId, { ...old, x: e.clientX, y: e.clientY });
     }
-    function up(e) { if (!points.has(e.pointerId)) return; points.delete(e.pointerId); if (!points.size && !dragged && e.type === 'pointerup') pick(e); if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId) }
-    function wheel(e) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? mount.clientHeight : 1; zoomBy(Math.exp(-T.MathUtils.clamp(e.deltaY * factor, -180, 180) * .0025)) }
-    canvas.addEventListener('mousedown', suppressMiddle); canvas.addEventListener('auxclick', suppressMiddle);
-    canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('webglcontextlost', lost);
+    function up(e) {
+        const old = points.get(e.pointerId); if (!old) return;
+        points.delete(e.pointerId);
+        if (!points.size) delete mount.dataset.dragging;
+        if (!points.size && !dragged && old.pick && e.type === 'pointerup' && Math.hypot(e.clientX - old.startX, e.clientY - old.startY) <= 5) pick(e);
+        if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    }
+    function wheel(e) {
+        if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+        e.preventDefault();
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? mount.clientHeight : 1;
+        manipulate(e.clientX, e.clientY, e.clientX, e.clientY, Math.exp(-T.MathUtils.clamp(e.deltaY * unit, -180, 180) * .0025));
+    }
+    function navigationKey(e) {
+        if (e.target !== mount || e.ctrlKey || e.metaKey || e.altKey) return;
+        const r = canvas.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
+        const step = Math.min(r.width,r.height)*.10;
+        const offsets = {ArrowLeft:[step,0],ArrowRight:[-step,0],ArrowUp:[0,step],ArrowDown:[0,-step]};
+        if (Object.hasOwn(offsets,e.key)) { e.preventDefault(); const [dx,dy]=offsets[e.key]; manipulate(x,y,x+dx,y+dy); }
+        else if (['q','e'].includes(e.key.toLowerCase())) { e.preventDefault(); goalAngle += (e.key.toLowerCase()==='q'?-1:1)*Math.PI/6; schedule(); }
+        else if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); zoomBy(e.key === '-' ? 1/1.2 : 1.2); }
+    }
+    lifetime.listen(mount, 'keydown', navigationKey);
+    lifetime.listen(canvas, 'contextmenu', suppressContext);
+    lifetime.listen(canvas, 'mousedown', suppressMiddle); lifetime.listen(canvas, 'auxclick', suppressMiddle);
+    lifetime.listen(canvas, 'pointerdown', down); lifetime.listen(canvas, 'pointermove', move); lifetime.listen(canvas, 'pointerup', up); lifetime.listen(canvas, 'pointercancel', up); lifetime.listen(canvas, 'lostpointercapture', up); lifetime.listen(canvas, 'wheel', wheel, { passive: false }); lifetime.listen(canvas, 'webglcontextlost', lost);
     renderer.shadowMap.autoUpdate = false; setAtmosphere(...readEnvironment());
     renderer.shadowMap.needsUpdate = true;
     resize(); focus(-1); refreshAPI();
     // At most ten extra frames per second, with no shadow-map refresh.
     let previousCloudTick = performance.now();
-    const cloudTimer = setInterval(() => {
+    const cloudTimer = setInterval(lifetime.guard(() => {
         const now = performance.now();
         const dt = Math.min(.2, (now - previousCloudTick)/1000);
         previousCloudTick = now;
-        if (disposed || document.hidden || reduced.matches || !cloudLayer.visible || Math.abs(cloudWind) < .00001) return;
+        if (lifetime.closed || document.hidden || $('experience').hidden) return;
+        const [speed,direction]=getWeatherWind();
+        if(calendarScene.tick(dt,speed,direction,reduced.matches))schedule();
+        if(updateMeteor(dt,now))schedule();
+        if (reduced.matches || !cloudLayer.visible || Math.abs(cloudWind) < .00001) return;
         cloudTexture.offset.x = ((cloudTexture.offset.x - cloudWind*dt)%1+1)%1;
         schedule();
-    }, 100);
-    return { focus, zoomBy, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose() { stopRainRipples(); stopSnowTimer(); disposed = true; clearInterval(cloudTimer); cancelAnimationFrame(raf); obs.disconnect(); canvas.removeEventListener('mousedown', suppressMiddle); canvas.removeEventListener('auxclick', suppressMiddle); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost); for (const r of resources) r.dispose(); renderer.dispose(); canvas.remove() } }
+    }, handleWorldFailure), 100);
+    lifetime.defer(() => clearInterval(cloudTimer));
+    return { focus, zoomBy, updateNavigationLabel, setGraphicsQuality, setAtmosphere, refreshWeather, refresh: resize, pressNote, refreshLab, refreshTasks, refreshAPI, refreshGame() { paintTerminal(); schedule() }, orbit(step) { goalAngle += step * Math.PI / 6; schedule() }, dispose: lifetime.dispose };
 }
+
+// Progressive enhancement: only expose interactive entry once startup succeeds.
+render();
+updateAtmosphere();
+setInterval(() => {
+    if ((localClock.checked || calendarAuto.checked) && !document.hidden) {
+        updateAtmosphere();
+    }
+}, 1000);
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && (localClock.checked || calendarAuto.checked)) {
+        updateAtmosphere();
+    }
+});
+
+$('language').hidden = false;
+$('enter').hidden = false;

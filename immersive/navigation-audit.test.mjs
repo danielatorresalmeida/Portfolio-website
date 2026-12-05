@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { auditNavigation, chapterRecords, resolveLocalReference } from './navigation-audit.mjs';
+
+const root=mkdtempSync(join(tmpdir(),'portfolio-nav-'));
+const put=(path,text='')=>{const p=join(root,path);mkdirSync(dirname(p),{recursive:true});writeFileSync(p,text);};
+const ids=['music','logic','interfaces','interaction','backend','opus','next'];
+const records=ids.map((id,i)=>({id,projects:i===2?['portfolio','webclient']:[]}));
+const source=(field,rows=records)=>'const chapters = [\n'+rows.map(r=>`  {id:'${r.id}', ${field}:[${r.projects.map(p=>`'${p}'`).join(',')}]},`).join('\n')+'\n];\n';
+const markup='<a href="#content">Skip</a><main id="content"></main><link rel="stylesheet" href="./world.css"><script src="./world.mjs"></script>'+ids.map(id=>`<a href="../journey/#${id}">${id}</a>`).join('')+'<a href="../home/#projects">Projects</a><a href="https://example.test/">External</a>';
+try{
+  assert.deepEqual(resolveLocalReference('immersive/index.html','../journey/#music'),{path:'journey/index.html',fragment:'music'});
+  assert.deepEqual(resolveLocalReference('immersive/index.html','#content'),{path:'immersive/index.html',fragment:'content'});
+  assert.deepEqual(resolveLocalReference('immersive/index.html','../assets/my%20image.svg?v=2'),{path:'assets/my image.svg',fragment:''});
+  assert.equal(resolveLocalReference('immersive/index.html','https://example.test/'),null);
+  assert.equal(resolveLocalReference('immersive/index.html','mailto:example@example.test'),null);
+  assert.throws(()=>resolveLocalReference('immersive/index.html','../../outside.html'));
+  assert.throws(()=>resolveLocalReference('immersive/index.html','..\\home\\'));
+  assert.throws(()=>resolveLocalReference('immersive/index.html','../%ZZ'));
+  assert.deepEqual(chapterRecords(source('keys'),'immersive'),records);
+  assert.deepEqual(chapterRecords(source('projects'),'journey'),records);
+  assert.throws(()=>chapterRecords(source('keys',[records[0],records[0]]),'immersive'));
+  put('immersive/index.html',markup);put('immersive/world.css');put('immersive/world.mjs',source('keys'));
+  let r=await auditNavigation(root);assert.equal(r.ok,true);assert.equal(r.pending.length,6);assert.equal(r.externalChecked,false);
+  assert.equal((await auditNavigation(root,{strict:true})).ok,false);
+  put('journey/journey.mjs',source('projects'));put('journey/index.html','<script src="./journey.mjs"></script><a href="../home/#contact">Contact</a>');
+  put('home/index.html','<section id="projects"></section><section id="contact"></section>');
+  put('resume-site-only/index.html');put('projects/opus/index.html');
+  put('resume/data/base.mjs',"export const profile={projects:{portfolio:{repo:'https://example.test/',image:'assets/portfolio.png'},webclient:{repo:'https://example.test/',image:'assets/web-client.svg'}}};");
+  put('assets/portfolio.png');put('assets/web-client.svg');
+  r=await auditNavigation(root,{strict:true});assert.equal(r.ok,true);assert.equal(r.pending.length,0);assert.equal(r.chapters.length,7);assert.equal(r.checked.includes('assets/web-client.svg'),true);
+  put('journey/journey.mjs',source('projects',records.filter(r=>r.id!=='music')));r=await auditNavigation(root);assert.equal(r.ok,false);assert(r.errors.some(e=>e.includes('chapter/project')));assert(r.errors.some(e=>e.includes('Missing anchor')));
+  put('journey/journey.mjs',source('projects',records.map(r=>r.id==='interfaces'?{...r,projects:['portfolio']}:r)));r=await auditNavigation(root);assert(r.errors.some(e=>e.includes('chapter/project')));
+  put('journey/journey.mjs',source('projects'));put('home/index.html','<section id="projects"></section>');r=await auditNavigation(root);assert(r.errors.some(e=>e.includes('#contact')));
+  put('home/index.html','<section id="projects"></section><section id="contact"></section>');
+  rmSync(join(root,'assets/web-client.svg'));put('assets/Web-client.svg');r=await auditNavigation(root);assert(r.errors.some(e=>e.includes('case-mismatched')&&e.includes('web-client.svg')));
+  rmSync(join(root,'assets/Web-client.svg'));put('assets/web-client.svg');put('immersive/index.html',markup.replace('../journey/#music','../journey/#wrong'));r=await auditNavigation(root);assert(r.errors.some(e=>e.includes('Fallback chapter links')));assert(r.errors.some(e=>e.includes('Missing anchor')));
+  put('immersive/index.html',markup+'<a data-href="../nonexistent/" href="../home/#projects">OK</a><!-- <a href="../broken/">Ignored</a> -->');r=await auditNavigation(root);assert.equal(r.ok,true);assert.equal(readFileSync(join(root,'immersive/world.mjs'),'utf8'),source('keys'));
+  console.log('Navigation audit: package and strict modes, chapter/project parity, missing anchors, images, case sensitivity, URL safety and read-only behaviour passed.');
+}finally{rmSync(root,{recursive:true,force:true});}

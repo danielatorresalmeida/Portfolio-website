@@ -2759,3 +2759,7 @@ html[lang="en"] #about .technical-card:first-child h4 {
   #projects .grid.cards .links { justify-content: flex-start; }
   .project-more summary { text-align: left; }
 }
+
+/* Professional portfolio: optional journey navigation */
+.portfolio-journey-links { display:flex; flex-wrap:wrap; gap:.65rem; margin-top:.85rem; }
+.portfolio-journey-links a { max-width:100%; white-space:normal; }

@@ -1,9 +1,12 @@
 import { profile, localize } from '../resume/data/base.mjs';
-import { renderGallery } from './gallery.mjs';
+
+import { renderDevflowGallery } from '../immersive/project-gallery.mjs';
+import { renderProjectNotes } from '../immersive/project-notes.mjs';
 
 const chapters = [
+  {id:'music', title:['Before Code','Antes do código'], intro:['Before building software, I taught music. This chapter introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este capítulo apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'], projects:[]},
   {id:'logic', title:['Thinking in Logic','Pensar em lógica'], intro:['Start with rules, choices and program state.','Começar pelas regras, escolhas e estado do programa.'], projects:['penguin']},
-  {id:'interfaces', title:['Building for Users','Construir para os utilizadores'], intro:['Explore how interfaces become accessible, responsive experiences.','Explorar como as interfaces se tornam experiências acessíveis e responsivas.'], projects:['portfolio']},
+  {id:'interfaces', title:['Building for Users','Construir para os utilizadores'], intro:['Explore how interfaces become accessible, responsive experiences.','Explorar como as interfaces se tornam experiências acessíveis e responsivas.'], projects:['portfolio','webclient']},
   {id:'interaction', title:['Making Applications Interactive','Criar aplicações interativas'], intro:['Compare browser-based task storage with authenticated synchronisation.','Comparar armazenamento de tarefas no navegador com sincronização autenticada.'], projects:['tasks','todo']},
   {id:'backend', title:['Behind the Interface','Para além da interface'], intro:['Discover persistence, APIs, authorisation and automated validation.','Descobrir persistência, APIs, autorização e validação automatizada.'], projects:['devflow']},
   {id:'opus', title:['Connecting Everything','Ligar todas as peças'], intro:['Music and software meet in a complete catalogue application.','A música e o software encontram-se numa aplicação de catálogo completa.'], projects:['opus']},
@@ -15,7 +18,7 @@ const list = document.querySelector('#chapter-list');
 const map = document.querySelector('#journey-map');
 const nav = document.querySelector('#chapter-nav');
 let observer;
-let activeChapter = 'logic';
+let activeChapter = 'music';
 const exampleTasks = [true,false,false];
 let fishingScore = 0;
 let fishingTurns = 5;
@@ -57,8 +60,16 @@ function projectCard(id){
   if(p.demo)links.append(link(id==='portfolio'?tr('Portfolio','Portefólio'):p.demoLabel?localize(p.demoLabel,lang):tr('Live demo','Demo online'),id==='portfolio'?'../home/':p.demo));
   if(p.review)links.append(link(tr('Pull request','Pull request'),p.review));
   copy.append(links);
+  const notes=renderProjectNotes(id,tr);
+  if(notes){
+    notes.dataset.project='notes:'+id;
+    copy.append(notes);
+  }
   article.append(copy);
-  if(p.image){
+  if(id==='devflow'){
+    article.classList.add('has-image');
+    article.append(renderDevflowGallery(tr));
+  }else if(p.image){
     article.classList.add('has-image');
     const figure=el('figure');
     const image=el('img');
@@ -68,11 +79,11 @@ function projectCard(id){
     image.decoding='async';
     const preview=link('',image.getAttribute('src'));
     preview.className='image-preview';
-    preview.setAttribute('aria-label',tr('View full screenshot: ','Ver captura completa: ')+p.name);
+    preview.setAttribute('aria-label',(id==='webclient'?tr('View illustration: ','Ver ilustração: '):tr('View full screenshot: ','Ver captura completa: '))+p.name);
     preview.target='_blank';
     preview.rel='noopener';
     preview.append(image);
-    figure.append(preview,el('figcaption',tr('Project screenshot · open to enlarge','Captura do projeto · abrir para ampliar')));
+    figure.append(preview,el('figcaption',id==='webclient'?tr('Technology emblem · not a screenshot','Símbolo das tecnologias · não é uma captura de ecrã'):tr('Project screenshot · open to enlarge','Captura do projeto · abrir para ampliar')));
     article.append(figure);
   }else if(id==='opus'){
     const figure=el('figure');
@@ -115,6 +126,7 @@ function taskExhibit(){
   return exhibit;
 }
 const learningNotes = {
+  music:['From 2018 to 2025, I taught music, including piano, violin and viola. Teaching required adapting explanations, listening carefully and breaking complex skills into manageable steps. These experiences inform how I approach software development and user needs.','De 2018 a 2025, ensinei música, incluindo piano, violino e viola de arco. Ensinar exigia adaptar explicações, ouvir atentamente e dividir competências complexas em passos acessíveis. Estas experiências influenciam a forma como abordo o desenvolvimento de software e as necessidades dos utilizadores.'],
   logic:['Before building an interface, a program needs rules that keep its state consistent. The C project makes those rules explicit through validated input and scoring.','Antes de construir uma interface, um programa precisa de regras que mantenham o estado consistente. O projeto em C torna essas regras explícitas através da validação de input e da pontuação.'],
   interfaces:['A working application also needs to be usable. The portfolio adds responsive layout, keyboard navigation and automated quality checks to that foundation.','Uma aplicação funcional também precisa de ser fácil de utilizar. O portefólio acrescenta layouts responsivos, navegação por teclado e verificações automatizadas de qualidade a essa base.'],
   interaction:['The next layer is behaviour: keeping the interface in sync with data, whether stored in the browser or synchronised through an authenticated service.','A camada seguinte é o comportamento: manter a interface sincronizada com os dados, quer sejam guardados no navegador, quer através de um serviço autenticado.'],
@@ -202,9 +214,9 @@ function renderNavigation(){
   chapters.forEach((chapter,i)=>{
     const a=link('', '#'+chapter.id);
     a.className='map-link';
-    a.append(el('span',String(i+1).padStart(2,'0'),'number'),el('span',tr(...chapter.title)));
+    a.append(el('span',String(i).padStart(2,'0'),'number'),el('span',tr(...chapter.title)));
     map.append(a);
-    const n=link(String(i+1).padStart(2,'0')+' · '+tr(...chapter.title),'#'+chapter.id);
+    const n=link(String(i).padStart(2,'0')+' · '+tr(...chapter.title),'#'+chapter.id);
     n.addEventListener('click',()=>markCurrent(chapter.id));
     nav.append(n);
   });
@@ -221,8 +233,8 @@ function render(){
   language.setAttribute('aria-label',tr('Switch to Portuguese','Mudar para inglês'));
   theme.setAttribute('aria-label',tr('Toggle dark theme','Alternar tema escuro'));
   renderNavigation();
-  renderGallery({chapters,profile,lang,el,link,tr});
-  document.querySelector('#spatial-gallery').hidden=false;
+
+
   const fragment=document.createDocumentFragment();
   chapters.forEach((chapter,i)=>{
     const section=el('section',null,'chapter');
@@ -230,7 +242,7 @@ function render(){
     const title=el('h3',tr(...chapter.title));
     title.id=chapter.id+'-title';
     section.setAttribute('aria-labelledby',title.id);
-    section.append(el('span',String(i+1).padStart(2,'0'),'number'));
+    section.append(el('span',String(i).padStart(2,'0'),'number'));
     const body=el('div');
     body.append(title,el('p',tr(...chapter.intro),'chapter-intro'));
     if(learningNotes[chapter.id])body.append(el('p',tr(...learningNotes[chapter.id]),'learning-note'));
@@ -243,6 +255,11 @@ function render(){
       heading.id=exhibit.id+'-title';
       exhibit.setAttribute('aria-labelledby',heading.id);
       body.append(exhibit);
+    }
+    if(chapter.id==='music'){
+      const actions=el('div',null,'links');
+      actions.append(link(tr('Discover OPUS','Descobrir OPUS'),'#opus'));
+      body.append(actions);
     }
     if(chapter.id==='next')body.append(nextChapter());
     section.append(body);

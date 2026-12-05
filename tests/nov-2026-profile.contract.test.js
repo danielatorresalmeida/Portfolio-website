@@ -43,7 +43,7 @@ describe('November 2026 professional profile update', () => {
     expect(doc.querySelector('#about').textContent).toContain('music teacher');
     expect(doc.querySelector('#courses').textContent).toContain('Laravel');
     expect(doc.querySelector('#project-grid > .card')).not.toBeNull();
-    expect(doc.querySelectorAll('#project-grid > .card')).toHaveLength(4);
+    expect(doc.querySelectorAll('#project-grid > .card')).toHaveLength(5);
     expect(doc.querySelector('.recent-project-opus')).not.toBeNull();
     const script = read('script.js');
     expect(script).toContain('21 de maio de 2027');

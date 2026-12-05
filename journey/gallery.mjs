@@ -94,7 +94,7 @@ export function renderGallery({chapters,profile,lang,el,link,tr}){
   selector.setAttribute('role','group');
   selector.setAttribute('aria-label',tr('Select a chapter','Selecionar um capítulo'));
   const caption=el('div',null,'gallery-caption');
-  const symbols=['01 / LOGIC','02 / INTERFACE','03 / STATE','04 / API','05 / OPUS','06 / NEXT'];
+  const symbols={music:'00 / MUSIC',logic:'01 / LOGIC',interfaces:'02 / INTERFACE',interaction:'03 / STATE',backend:'04 / API',opus:'05 / OPUS',next:'06 / NEXT'};
   const previews={logic:'penguin',interfaces:'portfolio',interaction:'todo',backend:'devflow',opus:'opus'};
   function paint(){
     stage.replaceChildren();
@@ -105,7 +105,7 @@ export function renderGallery({chapters,profile,lang,el,link,tr}){
       const panel=el('div',null,'gallery-panel gallery-panel-'+chapter.id);
       panel.dataset.position=offset===0?'center':offset<0?'left':'right';
       panel.setAttribute('aria-hidden','true');
-      panel.append(el('span',symbols[index],'gallery-symbol'));
+      panel.append(el('span',symbols[chapter.id],'gallery-symbol'));
       const p=profile.projects[previews[chapter.id]];
       const src=chapter.id==='opus'?'../assets/opus-mark.svg':p?.image?'../'+p.image:null;
       if(src){
@@ -113,7 +113,7 @@ export function renderGallery({chapters,profile,lang,el,link,tr}){
         image.src=src;image.alt='';image.decoding='async';image.loading='lazy';
         panel.append(image);
       }else{
-        panel.append(el('div','+','gallery-plus'));
+        panel.append(el('div',chapter.id==='music'?'♫':'+','gallery-plus'));
       }
       panel.append(el('strong',tr(...chapter.title)));
       stage.append(panel);
@@ -147,7 +147,7 @@ export function renderGallery({chapters,profile,lang,el,link,tr}){
   }
   function choose(index){selected=Math.max(0,Math.min(chapters.length-1,index));paint();isOverview=false;overview.textContent=tr('View the corridor','Ver o corredor');if(room){room.focus(selected);roomStatus.textContent=tr('Select an installation or use the chapter controls to move.','Seleciona uma instalação ou usa os controlos dos capítulos para te moveres.')}}
   chapters.forEach((chapter,i)=>{
-    const b=el('button',String(i+1).padStart(2,'0'));
+    const b=el('button',String(i).padStart(2,'0'));
     b.type='button';b.dataset.index=i;b.setAttribute('aria-label',tr(...chapter.title));
     b.addEventListener('click',()=>choose(i));selector.append(b);
   });

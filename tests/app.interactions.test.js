@@ -172,28 +172,28 @@ describe("portfolio interaction flows", () => {
     const published = document.querySelector('[data-project-filter="published"]');
     const source = document.querySelector('[data-project-filter="source"]');
 
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(7);
     expect(document.querySelector('.project-explorer').hidden).toBe(false);
-    expect(visible()).toHaveLength(6);
+    expect(visible()).toHaveLength(7);
     expect(all.getAttribute('aria-pressed')).toBe('true');
-    expect(results.textContent).toBe('6 projects shown');
+    expect(results.textContent).toBe('7 projects shown');
 
     published.click();
-    expect(visible()).toHaveLength(3);
+    expect(visible()).toHaveLength(4);
     expect(visible().every((card) => card.dataset.projectKind === 'published')).toBe(true);
     expect(published.getAttribute('aria-pressed')).toBe('true');
     expect(all.getAttribute('aria-pressed')).toBe('false');
-    expect(results.textContent).toBe('3 projects shown');
+    expect(results.textContent).toBe('4 projects shown');
 
     document.getElementById('lang-toggle').click();
     expect(published.textContent).toBe('Demonstrações online');
-    expect(results.textContent).toBe('A mostrar 3 projetos');
+    expect(results.textContent).toBe('A mostrar 4 projetos');
 
     source.click();
     expect(visible()).toHaveLength(3);
     expect(visible().every((card) => card.dataset.projectKind === 'source')).toBe(true);
     all.click();
-    expect(visible()).toHaveLength(6);
+    expect(visible()).toHaveLength(7);
   });
 
   it("puts projects first, makes skills easy to find and keeps details accessible", () => {

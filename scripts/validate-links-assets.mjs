@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { chapterRecords } from "../immersive/navigation-audit.mjs";
 
 const IGNORED_DIRECTORIES = new Set([".git", "node_modules"]);
 
@@ -88,7 +89,14 @@ export function validateLinksAndAssets(rootDir = ".") {
 
   const getIds = (filePath) => {
     if (!idsCache.has(filePath)) {
-      idsCache.set(filePath, readIdsFromHtml(filePath));
+      const ids = readIdsFromHtml(filePath);
+      const journeySource = path.join(resolvedRoot, "journey", "journey.mjs");
+      if (filePath === path.join(resolvedRoot, "journey", "index.html") && fs.existsSync(journeySource)) {
+        for (const chapter of chapterRecords(fs.readFileSync(journeySource, "utf8"), "journey")) {
+          ids.add(chapter.id);
+        }
+      }
+      idsCache.set(filePath, ids);
     }
     return idsCache.get(filePath);
   };
