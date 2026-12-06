@@ -1,3 +1,4 @@
+@import url("./torres-almeida-tokens.css");
 /*
  * Shared visual system for Daniela's portfolio and CV routes.
  * Loaded after each route's original stylesheet so content and behaviour remain route-specific.
@@ -1981,3 +1982,60 @@ body:has(.resume) .topbar .topbar-inner {
 @media(max-width: 720px) { .portfolio-page #project-grid { grid-template-columns: 1fr; } }
 .portfolio-page #project-grid > .card { grid-column: auto !important; }
 .portfolio-page #project-grid .card-media img { object-fit: contain; background: #0b1020; }
+
+/* Torres Almeida identity v1 - terminal */
+
+@media screen {
+html:has(body.portfolio-page #skills.core-stack) {
+  --yt-bg: var(--ta-dark-bg);
+  --yt-panel: var(--ta-dark-panel);
+  --yt-panel-2: var(--ta-dark-raised);
+  --yt-text: var(--ta-dark-text);
+  --yt-muted: var(--ta-dark-muted);
+  --yt-line: var(--ta-dark-line);
+  --yt-accent: var(--ta-dark-accent);
+  --yt-accent-2: var(--ta-dark-accent);
+  --ta-button-ink: var(--ta-dark-on-accent);
+  --ta-gold: var(--ta-dark-gold);
+}
+
+html[data-theme="light"]:has(body.portfolio-page #skills.core-stack) {
+  --yt-bg: var(--ta-light-bg);
+  --yt-panel: var(--ta-light-panel);
+  --yt-panel-2: var(--ta-light-raised);
+  --yt-text: var(--ta-light-text);
+  --yt-muted: var(--ta-light-muted);
+  --yt-line: var(--ta-light-line);
+  --yt-accent: var(--ta-light-accent);
+  --yt-accent-2: var(--ta-light-accent);
+  --ta-button-ink: var(--ta-light-on-accent);
+  --ta-gold: var(--ta-light-gold);
+}
+
+
+html body.portfolio-page:has(#skills.core-stack) :is(.btn.btn-light,.btn.primary,.pill-btn:not(.ghost)) {
+  color: var(--ta-button-ink) !important;
+  background: var(--yt-accent) !important;
+  border-color: var(--yt-accent) !important;
+}
+
+html body.portfolio-page:has(#skills.core-stack) .portfolio-journey-links a[data-i18n="portfolio.journey.world"] {
+  color: var(--ta-gold) !important;
+  border-color: var(--ta-gold) !important;
+  background: var(--yt-panel) !important;
+}
+
+html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+
+html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-card {
+  min-width: 0;
+}
+}
+
+@media screen and (max-width:680px) {
+  html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
