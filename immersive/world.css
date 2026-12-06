@@ -560,3 +560,227 @@ body.world-active{height:100svh;display:flex;flex-direction:column;overflow:hidd
 }
 
 }
+
+
+/* Immersive entry theme v1 */
+
+.entry-header-controls {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+#entry-theme-toggle {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+body:not(:has(#entry:not([hidden])))
+#entry-theme-toggle {
+    display: none;
+}
+
+html[data-entry-theme="light"]
+body:has(#entry:not([hidden])) {
+    color-scheme: light;
+
+    --bg: var(--ta-light-bg);
+    --ink: var(--ta-light-text);
+    --muted: var(--ta-light-muted);
+    --panel: var(--ta-light-panel);
+    --line: var(--ta-light-line);
+    --gold: var(--ta-light-gold);
+}
+
+html[data-entry-theme="light"]
+body:has(#entry:not([hidden])) .entry {
+    background:
+        radial-gradient(
+            ellipse at 75% 40%,
+            #dce8da,
+            transparent 56%
+        ),
+        var(--bg);
+}
+
+html[data-entry-theme="light"]
+body:has(#entry:not([hidden]))
+:is(.hud button, .entry .secondary) {
+    background: var(--panel);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+html[data-entry-theme="light"]
+body:has(#entry:not([hidden])) .entry .primary {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #ffffff;
+}
+
+html[data-entry-theme="light"]
+body:has(#entry:not([hidden])) .cover-art svg {
+    filter: drop-shadow(0 20px 30px #1b2c2320);
+}
+
+
+/* Immersive shared interface theme v2 */
+
+.entry-header-controls {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+#entry-theme-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+html[data-entry-theme="dark"] {
+    color-scheme: dark;
+}
+
+html[data-entry-theme="light"] {
+    color-scheme: light;
+
+    --bg: var(--ta-light-bg);
+    --ink: var(--ta-light-text);
+    --muted: var(--ta-light-muted);
+    --panel: var(--ta-light-panel);
+    --line: var(--ta-light-line);
+    --gold: var(--ta-light-gold);
+    --accent: var(--ta-light-accent);
+}
+
+html[data-entry-theme="light"] .entry {
+    background:
+        radial-gradient(
+            ellipse at 75% 40%,
+            #dce8da,
+            transparent 56%
+        ),
+        var(--bg);
+}
+
+html[data-entry-theme="light"] .cover-art svg {
+    filter: drop-shadow(0 20px 30px #1b2c2320);
+}
+
+/* Main interface surfaces. */
+
+html[data-entry-theme="light"]
+:is(.hud, .landmarks, .reading-toolbar) {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+html[data-entry-theme="light"]
+:is(.chapter-panel, .detail-panel, .environment-drawer,
+    .navigation-help, .world-status, .environment-controls,
+    .clock-display) {
+    background: var(--panel);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+/* Buttons, excluding independent interactive exhibits. */
+
+html[data-entry-theme="light"]
+:is(.hud, .world-top, .landmarks, .chapter-panel,
+    .detail-panel, .reading, .environment-drawer)
+button:not(.piano-keys *, .fishing-grid *, .lab-preview *),
+
+html[data-entry-theme="light"]
+:is(.entry .secondary, .scene-links a) {
+    background: var(--panel) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+}
+
+/* Selected controls and primary actions. */
+
+html[data-entry-theme="light"]
+:is(.entry .primary, .scene-links button:first-child),
+
+html[data-entry-theme="light"]
+:is(.world-top, .landmarks, .chapter-panel,
+    .detail-panel, .reading, .environment-drawer)
+button[aria-pressed="true"]:not(.piano-keys *, .fishing-grid *, .lab-preview *) {
+    background: var(--gold) !important;
+    color: #ffffff !important;
+    border-color: var(--gold) !important;
+}
+
+/* Form controls. */
+
+html[data-entry-theme="light"]
+:is(.environment-drawer, .navigation-help,
+    .detail-panel, .reading)
+:is(select, input[type="time"], input[type="date"],
+    input[type="number"], input[type="text"], textarea)
+:not(.lab-preview *) {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--line);
+    color-scheme: light;
+}
+
+html[data-entry-theme="light"]
+:is(.environment-drawer, .detail-panel, .reading)
+:is(input[type="range"], input[type="checkbox"], progress)
+:not(.lab-preview *) {
+    accent-color: var(--accent);
+}
+
+/* Evidence and supporting content. */
+
+html[data-entry-theme="light"]
+:is(.project-evidence, .inline-exhibit,
+    .inline-exhibit pre, .task-list .task-row,
+    .devflow-evidence figure) {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+html[data-entry-theme="light"]
+:is(.solar-status, .environment-note,
+    .environment-time-summary) {
+    color: var(--muted);
+}
+
+html[data-entry-theme="light"] #weather-credit {
+    color: var(--accent);
+}
+
+html[data-entry-theme="light"]
+.api-steps li[data-stage="active"] {
+    background: var(--gold);
+    color: #ffffff;
+}
+
+html[data-entry-theme="light"]
+.api-steps li[data-stage="complete"] {
+    background: var(--ta-light-raised);
+    color: var(--ink);
+}
+
+html[data-entry-theme="light"]
+.fishing-grid button {
+    color: var(--ta-dark-text);
+}
+
+html[data-entry-theme="light"]
+.fishing-grid button[data-result="fish"] {
+    color: var(--ta-dark-bg);
+}
+
+html[data-entry-theme="light"]
+.landmarks button[aria-pressed="true"]:focus-visible {
+    outline-color: #ffffff;
+}

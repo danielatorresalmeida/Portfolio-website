@@ -13,11 +13,7 @@ const CONTACT_SCRIPT = fs.readFileSync(
 );
 
 const decode = (codes) => String.fromCharCode(...codes);
-const email = decode([
-  100, 97, 110, 105, 101, 108, 97, 114, 111, 115, 97, 100, 111, 108,
-  101, 97, 108, 116, 111, 114, 114, 101, 115, 97, 108, 109, 101, 105,
-  100, 97, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109,
-]);
+const email = decode([99, 97, 114, 101, 101, 114, 115, 64, 116, 111, 114, 114, 101, 115, 97, 108, 109, 101, 105, 100, 97, 46, 99, 111, 109]);
 const phoneDigits = decode([51, 53, 49, 57, 54, 50, 48, 52, 54, 56, 50, 49]);
 
 const publicContactSources = [

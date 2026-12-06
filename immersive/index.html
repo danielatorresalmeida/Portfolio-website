@@ -6,6 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>From Music to Software | Torres Almeida Digital</title>
 <meta name="description" content="An optional immersive journey through software development projects.">
+<script src="./entry-theme.js"></script>
 <link rel="stylesheet" href="./world.css">
 <script type="module" src="./world.mjs"></script>
 </head>
@@ -18,7 +19,7 @@
 <p class="eyebrow" data-en="AN INTERACTIVE DEVELOPER JOURNEY" data-pt="UM PERCURSO INTERATIVO EM DESENVOLVIMENTO DE SOFTWARE">AN INTERACTIVE DEVELOPER JOURNEY</p>
 <h1 data-en="From music to software." data-pt="Da música ao software.">From music to software.</h1>
 <p class="lead" data-en="Explore the projects and decisions that shaped my development journey." data-pt="Explora os projetos e as decisões que moldaram o meu percurso em desenvolvimento de software.">Explore the projects and decisions that shaped my development journey.</p>
-<div class="actions"><button id="enter" class="primary" type="button" hidden data-en="Enter the journey" data-pt="Entrar no percurso">Enter the journey</button><button id="cancel-entry" class="secondary" type="button" hidden data-en="Cancel loading" data-pt="Cancelar carregamento">Cancel loading</button><a class="secondary" href="../journey/" data-en="Browse the story" data-pt="Consultar o percurso">Browse the story</a></div>
+<div class="actions"><button id="enter" class="primary" type="button" hidden data-en="Enter the 3D world" data-pt="Entrar no mundo 3D">Enter the 3D world</button><button id="cancel-entry" class="secondary" type="button" hidden data-en="Cancel loading" data-pt="Cancelar carregamento">Cancel loading</button><a class="secondary" href="../journey/" data-en="Reading view" data-pt="Modo de leitura">Reading view</a></div>
 <p class="entry-audio-note" data-en="Entering the 3D world enables ambient sound by default. You can mute it at any time." data-pt="Ao entrar no mundo 3D, o som ambiente é ativado por predefinição. Podes silenciá-lo a qualquer momento.">Entering the 3D world enables ambient sound by default. You can mute it at any time.</p>
 <p id="entry-status" role="status"></p>
 </div>
@@ -47,7 +48,7 @@
         <button id="weather-audio-quick" type="button" aria-label="Ambient sound" aria-pressed="true" title="Mute ambient sound">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><g data-playing><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></g><g data-muted style="display:none"><path d="m16 9 6 6m0-6-6 6"/></g></svg>
         </button>
-        <button id="exit" type="button" data-en="Exit 3D" data-pt="Sair do 3D">Exit 3D</button>
+        <button id="exit" type="button" data-en="Back to entrance" data-pt="Voltar à entrada">Back to entrance</button>
     </div>
 </div>
 <aside id="environment-panel" class="environment-controls environment-drawer" hidden aria-labelledby="environment-title">
@@ -93,7 +94,7 @@
     data-pt="Horário solar estimado">
     Estimated daylight
 </span>
-        <p class="environment-note" data-en="Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather." data-pt="A localização é opcional. As coordenadas do dispositivo são arredondadas e mantidas em memória. As coordenadas manuais são usadas localmente, exceto na consulta opcional do fuso com arredondamento. Sair do 3D elimina as coordenadas da sessão. Desativar a localização interrompe também a meteorologia real.">Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather.</p>
+        <p class="environment-note" data-en="Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather." data-pt="A localização é opcional. As coordenadas do dispositivo são arredondadas e mantidas em memória. As coordenadas manuais são usadas localmente, exceto na consulta opcional do fuso com arredondamento. Voltar à entrada elimina as coordenadas da sessão. Desativar a localização interrompe também a meteorologia real.">Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather.</p>
         <div class="environment-field"><label for="simulation-zone" data-en="Time zone" data-pt="Fuso horário">Time zone</label><select id="simulation-zone"><option value="auto" data-en="Automatic / device" data-pt="Automático / dispositivo">Automatic / device</option></select></div>
         <button id="zone-lookup" type="button" data-en="Resolve zone from coordinates" data-pt="Resolver fuso pelas coordenadas">Resolve zone from coordinates</button>
         <p class="environment-note" data-en="Optional: sends coordinates rounded to 0.1° to Open-Meteo to resolve the time zone. Near borders, select the zone manually for accuracy. Manual selection needs no network request." data-pt="Opcional: envia coordenadas arredondadas a 0,1° à Open-Meteo para resolver o fuso. Junto a fronteiras, seleciona o fuso manualmente para maior precisão. A seleção manual não requer rede.">Optional: sends coordinates rounded to 0.1° to Open-Meteo to resolve the time zone. Near borders, select the zone manually for accuracy. Manual selection needs no network request.</p>
