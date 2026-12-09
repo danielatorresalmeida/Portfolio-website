@@ -34,6 +34,14 @@ jobs:
         if: ${{ matrix.node-version == '24' }}
         run: npm run validate:links
 
+      - name: Validate public release and legacy aliases
+        if: ${{ matrix.node-version == '24' }}
+        run: npm run check:public
+
+      - name: Verify HTTP delivery of public artifact
+        if: ${{ matrix.node-version == '24' }}
+        run: npm run test:public-http
+
       - name: Audit production dependencies
         if: ${{ matrix.node-version == '24' }}
         run: npm audit --omit=dev

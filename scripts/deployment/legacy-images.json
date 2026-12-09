@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "canonical": "assets/images/legacy/projects/moodchanger.ai.png",
+      "originals": [
+        "assets/moodchanger.ai.png",
+        "resume-site-only/assets/moodchanger-ai.png",
+        "resume-site-only/assets_resume_site_only/moodchanger.ai.png"
+      ],
+      "bytes": 59016,
+      "sha256": "7a818eeecd743682daf1abb9703e6d2bc77767c049f18ad15af4e25d0957e67e"
+    },
+    {
+      "canonical": "assets/images/legacy/interface/light.png",
+      "originals": [
+        "assets/light.png",
+        "resume-site-only/assets/icons8-night-94.png",
+        "resume-site-only/assets/light.png",
+        "resume-site-only/assets_resume_site_only/light.png"
+      ],
+      "bytes": 11279,
+      "sha256": "b0c6fa7dde8c4b0844c83098bf2416dd168efd2f42edc8cbca1634a0224d2d43"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/spaceventuresinstitute.png",
+      "originals": [
+        "assets/spaceventuresinstitute.png",
+        "resume-site-only/assets/space-ventures-institute.png"
+      ],
+      "bytes": 1934939,
+      "sha256": "1d4d6d1d5ab4a86591a60de565569f1667f2a997d01994f9b4ec74cf3b231aaa"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/project-portfolio.2025-11-05.png",
+      "originals": [
+        "assets/project-portfolio.2025-11-05.png",
+        "resume-site-only/assets/project-portfolio.2025-11-05.png"
+      ],
+      "bytes": 274589,
+      "sha256": "5cd83ec72d1fac815552c1c5e5c7637277e802bfeada55c6c6a7199c98cec020"
+    },
+    {
+      "canonical": "assets/logo_portfolio.png",
+      "originals": [
+        "assets/logo_portfolio.png",
+        "resume-site-only/assets_resume_site_only/logo_portfolio.png"
+      ],
+      "bytes": 427520,
+      "sha256": "557c8b29c8a20d4bc1ba791cf78baec3f1f13c662b4c5e8ecb76264278b1d32f"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/legalventuresinstitute.png",
+      "originals": [
+        "assets/legalventuresinstitute.png",
+        "resume-site-only/assets/legal-ventures-institute.png",
+        "resume-site-only/assets_resume_site_only/legalventuresinstitute.png"
+      ],
+      "bytes": 93432,
+      "sha256": "5ed7bae4f4c0050c1c595a8b99e15b6e6c610164ae307ae18cb19cc97fd73fca"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/tarrl.png",
+      "originals": [
+        "assets/tarrl.png",
+        "resume-site-only/assets/tarrl.png"
+      ],
+      "bytes": 439355,
+      "sha256": "8d39d05c22454c0781a4f8691d624f09317f35ba814d938df9416fa9e46d3558"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/robocollective-ai.png",
+      "originals": [
+        "assets/robocollective-ai.png",
+        "resume-site-only/assets/robocollective-ai.png",
+        "resume-site-only/assets_resume_site_only/robocollective-ai.png"
+      ],
+      "bytes": 1390672,
+      "sha256": "341dacba94b93a3c96fef8ff52eb01fdc2b1eac6f3a3d4a97c01524216b8fb44"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/project-ui.2025-11-05.png",
+      "originals": [
+        "assets/project-ui.2025-11-05.png",
+        "resume-site-only/assets/ui-components-showcase.png"
+      ],
+      "bytes": 52831,
+      "sha256": "a89e6f72bf9c36d3eb7b661ae63838d1ece08a273b756b914b32e42651951516"
+    },
+    {
+      "canonical": "assets/images/legacy/interface/dark.png",
+      "originals": [
+        "assets/dark.png",
+        "resume-site-only/assets/dark.png",
+        "resume-site-only/assets/icons8-partly-cloudy-day-94.png",
+        "resume-site-only/assets_resume_site_only/dark.png"
+      ],
+      "bytes": 10284,
+      "sha256": "99c93527b10fca2b56dcb5800e9ea70d6138751a2b0f7ba7f6ba4ae25320acbb"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/CAIPO.AI.png",
+      "originals": [
+        "assets/CAIPO.AI.png",
+        "resume-site-only/assets/caipo-ai.png"
+      ],
+      "bytes": 96359,
+      "sha256": "31492147585a5e671e39e85ea07c30323a47057d49ddff0bd2d429821b06f0b8"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/API_QA_TEST_SUITE.png",
+      "originals": [
+        "assets/API_QA_TEST_SUITE.png",
+        "resume-site-only/assets/api-qa-test-suite.png"
+      ],
+      "bytes": 246468,
+      "sha256": "b688828354a8918e8beaec3e7ee0fb07fe9036f7dd82268ac5dda1358f25f89f"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/Bakery_Data_Base_2026-03-21T18_20_36.938Z.jpeg",
+      "originals": [
+        "assets/Bakery_Data_Base_2026-03-21T18_20_36.938Z.jpeg",
+        "resume-site-only/assets/bakery-data-base.jpeg"
+      ],
+      "bytes": 272569,
+      "sha256": "ad47fe40c47909ee9a46d6d4577f29f15f3c21331db453faac101b7a12359183"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/Mechanic_Data_Base.png",
+      "originals": [
+        "assets/Mechanic_Data_Base.png",
+        "resume-site-only/assets/mechanic-data-base.png"
+      ],
+      "bytes": 233291,
+      "sha256": "1de3c1e50e8831fd9ea4209fc974b690c64e36285fd115cb9070147051bc2000"
+    },
+    {
+      "canonical": "assets/images/legacy/projects/Todo_APP_Shot.png",
+      "originals": [
+        "assets/Todo_APP_Shot.png",
+        "resume-site-only/assets/todo-list-app.png"
+      ],
+      "bytes": 33343,
+      "sha256": "46d3ea892e05199a0941443b9f64100c9e3472d91bc9118b7d15a3b585501b10"
+    }
+  ]
+}

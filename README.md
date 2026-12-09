@@ -14,7 +14,7 @@ The repository includes three complementary experiences: the professional portfo
 - Local integration (4 December 2026): 29 standalone immersive test files and 56 Vitest tests passed; 34 HTML pages passed link validation. The npm audit reported zero known vulnerabilities at the time of testing. This is not a security certification.
 - Full browser, visual, GPU and deployment acceptance remains pending.
 
-Local development: open the repository root with VS Code Live Server, then use /home/, /journey/ or /immersive/. JavaScript modules must be served with a JavaScript MIME type.
+Local public preview: run `npm run preview` and open http://127.0.0.1:5500/ (or /home/, /journey/, /immersive/). Stop with Ctrl+C; restart after editing source files. The preview uses a freshly validated, temporary public artifact rather than exposing the repository. Browser checks use the same artifact. Do not serve the repository root with Live Server.
 
 ## 🎼 Latest completed project: OPUS (November 2026)
 
@@ -24,7 +24,7 @@ A bilingual [OPUS project case study](https://danielatorresalmeida.github.io/Por
 
 ## 🧭 Free hosting and domain migration
 
-The [zero-additional-cost hosting roadmap](docs/zero-cost-hosting-roadmap.md) explains the current free GitHub Pages deployments, a possible **Oracle Always Free** server for Laravel/Spring Boot, budget risks, backups and a staged migration to `torresalmeida.com`. **No cloud paid plan or DNS change is activated by this documentation.**
+The [zero-additional-cost hosting roadmap](docs/deployment/zero-cost-hosting-roadmap.md) explains the current free GitHub Pages deployments, a possible **Oracle Always Free** server for Laravel/Spring Boot, budget risks, backups and a staged migration to `torresalmeida.com`. **No cloud paid plan or DNS change is activated by this documentation.**
 
 To inspect public DNS records **without changing anything**:
 
@@ -167,3 +167,12 @@ The project includes:
 ---
 
 Built and maintained by **Daniela Torres Almeida**.
+
+
+## Repository layout
+
+See [repository structure](docs/architecture/repository-structure.md). Public entrypoints and npm commands remain stable.
+
+## Public release and historical assets
+
+Run `npm run check:public` to validate the allowlisted public release. Build with `npm run build:public -- --output <new directory outside the repository> --version <version>`. Publish only this artifact, not the repository root. See `docs/deployment/public-release.md`.

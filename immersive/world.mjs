@@ -1,31 +1,31 @@
-import { STONE_SIZE, stonePixels, stoneUV } from './stone-surface.mjs';
-import { qualityMode, renderRatio, createQualityController, QUALITY_NAMES } from './graphics-quality.mjs';
+import { STONE_SIZE, stonePixels, stoneUV } from './scene/stone-surface.mjs';
+import { qualityMode, renderRatio, createQualityController, QUALITY_NAMES } from './scene/graphics-quality.mjs';
 import { loadDependency } from './runtime-dependencies.mjs';
-import { translateText, setBilingualText, starName, projectImageAlt, positionSummary } from './localization.mjs';
-import { approximateLocation, locationKey, createRequestSlot, rememberZone } from './location-privacy.mjs';
-import { createWorldLifetime } from './world-lifetime.mjs';
-import { restoreFocus, translateAccessibleLabels } from './accessibility.mjs';
-import { plinthProfile } from './architectural-profile.mjs';
+import { translateText, setBilingualText, starName, projectImageAlt, positionSummary } from './core/localization.mjs';
+import { approximateLocation, locationKey, createRequestSlot, rememberZone } from './core/location-privacy.mjs';
+import { createWorldLifetime } from './core/world-lifetime.mjs';
+import { restoreFocus, translateAccessibleLabels } from './core/accessibility.mjs';
+import { plinthProfile } from './scene/architectural-profile.mjs';
 import { renderDevflowGallery } from './project-gallery.mjs';
-import { renderProjectNotes } from './project-notes.mjs';
-import { cloudField, cloudPixels, CLOUD_WIDTH, CLOUD_HEIGHT } from './cloud-art.mjs';
-import { starField, planetVisibility, planets } from './night-sky.mjs';
-import { brightStars, catalogueAt, stellarVisibility, visibleAsterisms, asterisms, asterismPaths } from './stellar-catalogue.mjs';
-import { seasonalEvents, seasonalNames, upcomingSeasonalEvent, resolveSeason, seasonBasisNames } from './seasonal-events.mjs';
-import { deviceZone, validZone, clockStrings, simulationClock, offsetMinutes, clockAngles } from './civil-time.mjs';
-import { GALACTIC_SAMPLES, galacticAt, galacticOpacity } from './galactic-sky.mjs';
-import { skyBodies, skyProjection } from './sky-bodies.mjs';
-import { COMPASS_INNER, COMPASS_OUTER, COMPASS_SIZE, directionFromAzimuth, paintCompass } from './compass.mjs';
-import { NO_ECLIPSE, eclipseNames, validLocation, manualEclipse, eclipseKey, createAstronomy, eclipseLighting } from './astronomy.mjs';
-import { TEXTURE_SIZE, TEXTURE_SCALE, celestialStyle, celestialPixels } from './celestial-art.mjs';
-import { CAMERA_HEIGHT, CAMERA_DISTANCE, clampZoom, moveView, screenOffset, pointerGesture, navigationMode, twistDelta } from './camera-navigation.mjs';
-import { dateKey, parseDate, seasonNames, lunarPhase, liturgicalCalendar, culturalCalendar, meteorWindow } from './calendar.mjs';
-import { createCalendarScene } from './calendar-scene.mjs';
+import { renderProjectNotes } from './exhibits/project-notes.mjs';
+import { cloudField, cloudPixels, CLOUD_WIDTH, CLOUD_HEIGHT } from './scene/cloud-art.mjs';
+import { starField, planetVisibility, planets } from './sky/night-sky.mjs';
+import { brightStars, catalogueAt, stellarVisibility, visibleAsterisms, asterisms, asterismPaths } from './sky/stellar-catalogue.mjs';
+import { seasonalEvents, seasonalNames, upcomingSeasonalEvent, resolveSeason, seasonBasisNames } from './sky/seasonal-events.mjs';
+import { deviceZone, validZone, clockStrings, simulationClock, offsetMinutes, clockAngles } from './core/civil-time.mjs';
+import { GALACTIC_SAMPLES, galacticAt, galacticOpacity } from './sky/galactic-sky.mjs';
+import { skyBodies, skyProjection } from './sky/sky-bodies.mjs';
+import { COMPASS_INNER, COMPASS_OUTER, COMPASS_SIZE, directionFromAzimuth, paintCompass } from './scene/compass.mjs';
+import { NO_ECLIPSE, eclipseNames, validLocation, manualEclipse, eclipseKey, createAstronomy, eclipseLighting } from './sky/astronomy.mjs';
+import { TEXTURE_SIZE, TEXTURE_SCALE, celestialStyle, celestialPixels } from './sky/celestial-art.mjs';
+import { CAMERA_HEIGHT, CAMERA_DISTANCE, clampZoom, moveView, screenOffset, pointerGesture, navigationMode, twistDelta } from './core/camera-navigation.mjs';
+import { dateKey, parseDate, seasonNames, lunarPhase, liturgicalCalendar, culturalCalendar, meteorWindow } from './scene/calendar.mjs';
+import { createCalendarScene } from './scene/calendar-scene.mjs';
 import { profile, localize } from '../resume/data/base.mjs';
-import { whiteNotes, blackSlots, noteName, createInstrument, newFishingGame, castAt, gridSize } from './playables.mjs';
-import { devices, initialLab, changeLab, layoutFor, screenAction, drawLab } from './interface-lab.mjs';
-import { initialTasks, loadTasks, saveTasks, visibleTasks, taskCounts, changeTasks, drawTasks, taskScreenAction } from './task-lab.mjs';
-import { roles, locations, requestPlan, frameAt } from './api-lab.mjs';
+import { whiteNotes, blackSlots, noteName, createInstrument, newFishingGame, castAt, gridSize } from './exhibits/playables.mjs';
+import { devices, initialLab, changeLab, layoutFor, screenAction, drawLab } from './exhibits/interface-lab.mjs';
+import { initialTasks, loadTasks, saveTasks, visibleTasks, taskCounts, changeTasks, drawTasks, taskScreenAction } from './exhibits/task-lab.mjs';
+import { roles, locations, requestPlan, frameAt } from './exhibits/api-lab.mjs';
 let lab = initialLab();
 const chapters = [
     { id: 'music', label: ['Before Code', 'Antes do código'], text: ['Before building software, I taught music. This space introduces the professional background that later meets software in OPUS.', 'Antes de desenvolver software, ensinei música. Este espaço apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'], keys: [], color: 0x9c7d53 },
@@ -37,7 +37,11 @@ const chapters = [
     { id: 'next', label: ['The Next Chapter', 'O próximo capítulo'], text: ['The journey continues through training, curricular placement and new projects.', 'O percurso continua através da formação, do estágio curricular e de novos projetos.'], keys: [], color: 0x98ad91 }
 ];
 const $ = id => document.getElementById(id);
-let lang = 'en'; try { if (localStorage.getItem('portfolio-language') === 'pt-PT') lang = 'pt-PT' } catch { }
+const preferences = window.TAPreferences;
+
+let lang = preferences.readLanguage() === 'pt-PT'
+    ? 'pt-PT'
+    : 'en';
 const tr = (en, pt) => lang === 'pt-PT' ? pt : en;
 let dragMode = 'pan';
 try { dragMode = navigationMode(localStorage.getItem('portfolio-navigation-mode')); } catch {}
@@ -367,7 +371,7 @@ function render() {
     translateText(document, lang);
     translateAccessibleLabels(document, lang);
     syncGraphicsQuality();
-    $('language').textContent = tr('PT', 'EN'); $('language').setAttribute('aria-label', tr('Switch to Portuguese', 'Mudar para inglês'));
+    preferences.renderLanguageButton($('language'), lang);
     $('camera-toolbar').setAttribute('aria-label', tr('Camera controls', 'Controlos da câmara'));
     syncNavigationControls();
     $('left').setAttribute('aria-label', tr('Rotate left', 'Rodar para a esquerda')); $('right').setAttribute('aria-label', tr('Rotate right', 'Rodar para a direita'));
@@ -457,7 +461,33 @@ function updateEnvironmentSummary(resolvedTime) {
 $('environment-toggle').addEventListener('click', toggleEnvironment);
 $('environment-close').addEventListener('click', () => closeEnvironment(true));
 
-$('language').addEventListener('click', () => { lang = tr('pt-PT', 'en'); try { localStorage.setItem('portfolio-language', lang === 'en' ? 'en-US' : lang) } catch { } render(); weatherAudio.sync(); updateAtmosphere(); if (readingOpen) { renderReading(); syncFishing(); syncNote(); syncLab(); syncTasks(); syncAPI(); (selected < 0 ? $('reading-title') : $('reading-' + chapters[selected].id))?.scrollIntoView({ block: 'start' }) } });
+
+$('language').addEventListener('click', () => {
+    lang = lang === 'en' ? 'pt-PT' : 'en';
+
+    preferences.writeLanguage(lang);
+
+    render();
+    weatherAudio.sync();
+    updateAtmosphere();
+
+    if (readingOpen) {
+        renderReading();
+        syncFishing();
+        syncNote();
+        syncLab();
+        syncTasks();
+        syncAPI();
+
+        (
+            selected < 0
+                ? $('reading-title')
+                : $('reading-' + chapters[selected].id)
+        )?.scrollIntoView({
+            block: 'start'
+        });
+    }
+});
 $('overview').addEventListener('click', () => select(-1));
 $('left').addEventListener('click', () => world?.orbit(-1));
 $('right').addEventListener('click', () => world?.orbit(1));

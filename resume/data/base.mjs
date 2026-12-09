@@ -1,5 +1,5 @@
 // Factual source for the public portfolio and every CV. Never edit generated copies.
-// Evidence and unresolved details: docs/phase3-audit.md and docs/resume-content.md.
+// Evidence and unresolved details: docs/portfolio/phase3-audit.md and docs/resume-content.md.
 const l = (en, pt) => ({ en, 'pt-PT': pt });
 export const profile = {
   name: 'Daniela Torres Almeida',
@@ -13,7 +13,7 @@ export const profile = {
   training: {
     totalHours: 1050, transversalHours: 50, technicalHours: 600, internshipHours: 400,
     status: 'in-progress', start: '2026-09-22', end: '2027-05-20',
-    expectedStart: '2027-03-01', internshipEnd: '2027-05-20', provider: 'CESAE Digital', officialTitle: 'Software Developer',
+    expectedStart: '2027-03-01', internshipEnd: '2027-05-20', fullTimeStart: '2027-05-21', provider: 'CESAE Digital', officialTitle: 'Software Developer',
     programme: 'PRO_MOV by Reskilling4Employment', modules: [],
     description: l('Software Developer · CESAE Digital · PRO_MOV by Reskilling4Employment. In progress: 22 Sep 2026 - 20 May 2027. 1050h total: 50h transversal skills, 600h technical training and 400h FPCT (curricular internship), scheduled for 1 Mar - 20 May 2027.', 'Software Developer · CESAE Digital · PRO_MOV by Reskilling4Employment. Em curso: 22 set 2026 - 20 mai 2027. 1050h no total: 50h de competências transversais, 600h de formação técnica e 400h de FPCT (estágio curricular), prevista para 1 mar - 20 mai 2027.'),
     developing: l("Practising C#, UML modelling, SQL Server (views, indexes, triggers and stored procedures), React with Vite, and software testing during CESAE training.", "A praticar C#, modelação UML, SQL Server (views, índices, triggers e stored procedures), React com Vite e testes de software no CESAE."),

@@ -10,7 +10,6 @@ const LANGUAGE_KEY = "portfolio-language";
 const LANG_EN = "en-US";
 const LANG_PT = "pt-PT";
 const themeToggle = document.getElementById("theme-toggle");
-const themeIcon = document.getElementById("theme-icon");
 const langToggle = document.getElementById("lang-toggle");
 const navToggle = document.getElementById("nav-toggle");
 const mainNav = document.getElementById("main-nav");
@@ -19,12 +18,6 @@ const portfolioScriptUrl =
   document.currentScript?.src ||
   document.querySelector('script[src*="script.js"]')?.src ||
   window.location.href;
-
-const THEME_ICONS = {
-  // Keep this mapping explicit because legacy file names are inverted.
-  light: new URL("assets/dark.png", portfolioScriptUrl).href,
-  dark: new URL("assets/light.png", portfolioScriptUrl).href,
-};
 
 // Safe browser-storage read that will not crash in restricted contexts.
 function getStoredValue(key) {
@@ -416,7 +409,7 @@ const TRANSLATIONS = {
 }
 };
 
-let currentLanguage = getStoredValue(LANGUAGE_KEY);
+let currentLanguage = window.TAPreferences.readLanguage();
 if (currentLanguage !== LANG_EN && currentLanguage !== LANG_PT) {
   currentLanguage = LANG_EN;
 }
@@ -460,47 +453,8 @@ function applyOrphanControl() {
   });
 }
 
-// Keep the theme toggle label aligned with the current theme state.
-function setThemeToggleAria(theme) {
-  if (!themeToggle) return;
-  themeToggle.setAttribute("aria-label", theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark"));
-}
-
-// Normalize unknown values to a valid theme.
-function normalizeTheme(value) {
-  return value === "light" ? "light" : "dark";
-}
-
-// Swap the theme icon file for light/dark mode.
-function setThemeIcon(theme) {
-  if (!themeIcon) return;
-  themeIcon.src = theme === "dark" ? THEME_ICONS.dark : THEME_ICONS.light;
-}
-
-// Apply theme to the page and sync all toggle states.
-function applyTheme(mode) {
-  const theme = normalizeTheme(mode);
-  document.documentElement.setAttribute("data-theme", theme);
-  setStoredValue(THEME_KEY, theme);
-
-  if (themeToggle) {
-    themeToggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
-    setThemeToggleAria(theme);
-    themeToggle.classList.toggle("is-dark", theme === "dark");
-    themeToggle.classList.toggle("is-light", theme === "light");
-  }
-  setThemeIcon(theme);
-}
-
-const saved = getStoredValue(THEME_KEY);
-const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-const initialTheme = saved === "light" || saved === "dark" ? saved : prefersLight ? "light" : "dark";
-applyTheme(initialTheme);
-
-themeToggle?.addEventListener("click", () => {
-  const current = document.documentElement.getAttribute("data-theme") || "dark";
-  const next = current === "light" ? "dark" : "light";
-  applyTheme(next);
+const themeController = window.TAPreferences.connectTheme({
+    button: themeToggle
 });
 
 // Keep fixed topbar from overlapping content.
@@ -627,7 +581,6 @@ function applyI18nAttribute(attributeName, applyValue) {
 // Apply all localized labels and content for the selected language.
 function applyTranslations(language) {
   currentLanguage = language === LANG_PT ? LANG_PT : LANG_EN;
-  setStoredValue(LANGUAGE_KEY, currentLanguage);
   document.documentElement.lang = currentLanguage === LANG_PT ? "pt-PT" : "en";
 
   applyI18nAttribute("data-i18n", (el, value) => {
@@ -650,8 +603,10 @@ function applyTranslations(language) {
   }
 
   if (langToggle) {
-    langToggle.textContent = currentLanguage === LANG_PT ? "EN" : "PT-PT";
-    langToggle.setAttribute("aria-label", t("lang.next.aria"));
+    window.TAPreferences.renderLanguageButton(
+    langToggle,
+    currentLanguage
+);
   }
 
   if (navToggle) {
@@ -664,7 +619,7 @@ function applyTranslations(language) {
     toTop.setAttribute("aria-label", t("toTop.aria"));
   }
 
-  setThemeToggleAria(document.documentElement.getAttribute("data-theme") || "dark");
+  themeController.refresh(document.documentElement.getAttribute("data-theme") || "dark");
   applyOrphanControl();
   updateProjectFilterResults();
 }
@@ -697,11 +652,19 @@ projectFilterButtons.forEach((button) => button.addEventListener("click", () => 
 selectProjectFilter("all");
 document.querySelector("#projects .project-explorer")?.removeAttribute("hidden");
 
-langToggle?.addEventListener("click", () => {
-  applyTranslations(currentLanguage === LANG_PT ? LANG_EN : LANG_PT);
-});
-
+// Restore the saved language on initial page load.
 applyTranslations(currentLanguage);
+
+langToggle?.addEventListener("click", () => {
+    const nextLanguage =
+        currentLanguage === LANG_PT
+            ? LANG_EN
+            : LANG_PT;
+
+    window.TAPreferences.writeLanguage(nextLanguage);
+
+    applyTranslations(nextLanguage);
+});
 
 // === Clickable project cards (mouse only on non-interactive regions) ===
 document.querySelectorAll(".card[data-href], .card-link[data-href]").forEach((wrapper) => {

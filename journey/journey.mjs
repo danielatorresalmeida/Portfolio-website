@@ -1,7 +1,7 @@
 import { profile, localize } from '../resume/data/base.mjs';
 
 import { renderDevflowGallery } from '../immersive/project-gallery.mjs';
-import { renderProjectNotes } from '../immersive/project-notes.mjs';
+import { renderProjectNotes } from '../immersive/exhibits/project-notes.mjs';
 
 const chapters = [
   {id:'music', title:['Before Code','Antes do código'], intro:['Before building software, I taught music. This chapter introduces the professional background that later meets software in OPUS.','Antes de desenvolver software, ensinei música. Este capítulo apresenta o percurso profissional que mais tarde se cruza com o software no OPUS.'], projects:[]},
@@ -25,13 +25,14 @@ let fishingTurns = 5;
 let apiRole = 'member';
 const language = document.querySelector('#language');
 const theme = document.querySelector('#theme');
-const storage = {
-  get(key){try{return localStorage.getItem(key)}catch{return null}},
-  set(key,value){try{localStorage.setItem(key,value)}catch{}}
-};
-let lang = storage.get('portfolio-language') === 'pt-PT' ? 'pt-PT' : 'en';
-let dark = storage.get('resume-theme') ? storage.get('resume-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const tr = (en,pt) => lang === 'pt-PT' ? pt : en;
+
+const preferences = window.TAPreferences;
+
+let lang = preferences.readLanguage() === 'pt-PT'
+    ? 'pt-PT'
+    : 'en';
+
+const tr = (en, pt) => lang === 'pt-PT' ? pt : en;
 const el = (tag,text,cls) => {const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node};
 const link = (label,href) => {const a=el('a',label);a.href=href;return a};
 
@@ -229,9 +230,7 @@ function render(){
   root.lang=lang==='en'?'en':lang;
   document.title=tr('Learning by Building | Torres Almeida Digital','Aprender a construir | Torres Almeida Digital');
   for(const node of document.querySelectorAll('[data-en][data-pt]'))node.textContent=tr(node.dataset.en,node.dataset.pt);
-  language.textContent=tr('PT','EN');
-  language.setAttribute('aria-label',tr('Switch to Portuguese','Mudar para inglês'));
-  theme.setAttribute('aria-label',tr('Toggle dark theme','Alternar tema escuro'));
+  preferences.renderLanguageButton(language, lang);
   renderNavigation();
 
 
@@ -276,8 +275,18 @@ function render(){
     for(const section of list.querySelectorAll('.chapter'))observer.observe(section);
   }
 }
-function applyTheme(){root.dataset.theme=dark?'dark':'light';theme.setAttribute('aria-pressed',String(dark))}
-language.addEventListener('click',()=>{lang=lang==='en'?'pt-PT':'en';storage.set('portfolio-language',lang==='en'?'en-US':lang);render()});
-theme.addEventListener('click',()=>{dark=!dark;storage.set('resume-theme',dark?'dark':'light');applyTheme()});
+const themeController = preferences.connectTheme({
+    button: theme
+});
+
+language.addEventListener('click', () => {
+    lang = lang === 'en' ? 'pt-PT' : 'en';
+
+    preferences.writeLanguage(lang);
+
+    render();
+    themeController.refresh();
+});
+
 render();
-applyTheme();
+themeController.refresh();
