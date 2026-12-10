@@ -2077,6 +2077,9 @@ html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-card {
   }
 
   body.portfolio-page:has(#skills.core-stack) {
+    /* The legacy 100% body height confines sticky positioning to one viewport. */
+    height: auto;
+    min-height: 100vh;
     padding-top: 0;
   }
 
