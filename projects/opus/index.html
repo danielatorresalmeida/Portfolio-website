@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="OPUS: a Laravel and MySQL classical music library with composer search, favourites, permissions, and selective Open Opus API import. A completed CESAE Digital project by Daniela Torres Almeida.">
   <title>OPUS | Classical Music Library · Daniela Torres Almeida</title>
+  <link rel="stylesheet" href="../../assets/css/torres-almeida-tokens.css?v=__ASSET_VERSION__">
   <style>
     :root{color-scheme:dark;--bg:#0e2321;--surface:#15312d;--surface2:#1b3c35;--ink:#f2f0e9;--muted:#c5d4cc;--gold:#dfc78e;--line:#42645a}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.65}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ta-font-body);line-height:var(--ta-leading-body)}
     a{color:var(--gold)}a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}.wrap{width:min(1080px,92vw);margin:auto}
     header{border-bottom:1px solid var(--line)}nav{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem 0;flex-wrap:wrap}
-    .back{text-decoration:none;color:var(--ink);font-weight:600}.lang{display:flex;gap:.4rem}.lang button{color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:20px;padding:.3rem .8rem;cursor:pointer}.lang button[aria-pressed="true"]{color:#112924;background:var(--gold);border-color:var(--gold)}
-    .hero{padding:4rem 0 3rem;display:grid;grid-template-columns:1fr 210px;align-items:center;gap:3rem}.eyebrow{text-transform:uppercase;letter-spacing:.16em;color:var(--gold);font-weight:700;font-size:.8rem}
-    h1{font-family:Georgia,serif;font-weight:500;letter-spacing:.04em;font-size:clamp(3.5rem,10vw,7.3rem);line-height:1.05;margin:.35rem 0}h2{font-family:Georgia,serif;font-size:2rem;font-weight:500;margin:.3rem 0 1rem}
+    .back{text-decoration:none;color:var(--ink);font-weight:var(--ta-weight-semibold)}.lang{display:flex;gap:.4rem}.lang button{color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:20px;padding:.3rem .8rem;cursor:pointer}.lang button[aria-pressed="true"]{color:#112924;background:var(--gold);border-color:var(--gold)}
+    .hero{padding:4rem 0 3rem;display:grid;grid-template-columns:1fr 210px;align-items:center;gap:3rem}.eyebrow{text-transform:uppercase;letter-spacing:.16em;color:var(--gold);font-weight:var(--ta-weight-bold);font-size:.8rem}
+    h1{font-family:var(--ta-font-display);font-weight:var(--ta-weight-medium);letter-spacing:.04em;font-size:var(--ta-size-opus-title);line-height:1.05;margin:.35rem 0}h2{font-family:var(--ta-font-display);font-size:2rem;font-weight:var(--ta-weight-medium);margin:.3rem 0 1rem}
     p.lead{font-size:1.22rem;max-width:58ch}.muted{color:var(--muted)}.opus-symbol{width:210px;max-width:100%;filter:drop-shadow(0 0 45px rgba(223,199,142,.15))}
-    .links{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1.5rem}.btn{display:inline-block;text-decoration:none;padding:.78rem 1.15rem;border:1px solid var(--gold);border-radius:6px;font-weight:650}.primary{background:var(--gold);color:#0c2420}.secondary{color:var(--ink)}
+    .links{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1.5rem}.btn{display:inline-block;text-decoration:none;padding:.78rem 1.15rem;border:1px solid var(--gold);border-radius:6px;font-weight:var(--ta-weight-ui-strong)}.primary{background:var(--gold);color:#0c2420}.secondary{color:var(--ink)}
     section{padding:2rem 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem}.card h3{margin:.1rem 0 .5rem;color:var(--gold);font-size:1.02rem}.card p{margin:0;color:var(--muted)}
     .flow{background:var(--surface2);border-left:3px solid var(--gold);border-radius:6px;padding:1.3rem;line-height:1.9}.stack{display:flex;gap:.5rem;flex-wrap:wrap}.tag{border:1px solid var(--line);border-radius:999px;padding:.3rem .75rem;font-size:.85rem;color:var(--muted)}
     footer{margin-top:2rem;padding:2rem 0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
