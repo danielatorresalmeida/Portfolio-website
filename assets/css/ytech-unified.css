@@ -2068,3 +2068,31 @@ html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-card {
     font-weight: var(--ta-weight-bold) !important;
   }
 }
+
+/* Sticky portfolio navigation. A sticky header stays in normal flow,
+ * so the old fixed-header body spacer is not needed on these routes. */
+@media screen {
+  html:has(body.portfolio-page #skills.core-stack) {
+    scroll-padding-top: calc(var(--topbar-height, 72px) + 12px);
+  }
+
+  body.portfolio-page:has(#skills.core-stack) {
+    /* The legacy 100% body height confines sticky positioning to one viewport. */
+    height: auto;
+    min-height: 100vh;
+    padding-top: 0;
+  }
+
+  body.portfolio-page:has(#skills.core-stack) > .topbar {
+    inset: 0 0 auto !important;
+    background: var(--yt-bg) !important;
+    z-index: 1000;
+  }
+}
+
+@media screen and (max-width: 860px) {
+  body.portfolio-page:has(#skills.core-stack) .topbar.menu-open .nav {
+    max-height: max(80px, calc(100dvh - 100px));
+    overflow-y: auto;
+  }
+}
