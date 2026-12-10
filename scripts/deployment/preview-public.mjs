@@ -10,12 +10,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 function statFile(p) { try { return fs.statSync(p,{throwIfNoEntry:false}); } catch (error) { if (['ENOTDIR','EINVAL','ENAMETOOLONG'].includes(error.code)) return undefined; throw error; } }
 const TYPES = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.ico':'image/x-icon', '.pdf':'application/pdf', '.txt':'text/plain; charset=utf-8', '.woff2':'font/woff2' };
 
-export async function startPublicPreview({ port = 0 } = {}) {
+export async function startPublicPreview({ port = 0, version = 'local-preview' } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-preview-'));
   const release = path.join(tmp, 'site');
   const remove = () => fs.rmSync(tmp, { recursive:true, force:true });
   try {
-    execFileSync(process.execPath, [path.join(ROOT,'scripts/deployment/build-public.mjs'), '--output', release, '--version', 'local-preview'], { cwd:ROOT, stdio:'pipe' });
+    execFileSync(process.execPath, [path.join(ROOT,'scripts/deployment/build-public.mjs'), '--output', release, '--version', version], { cwd:ROOT, stdio:'pipe' });
   } catch (error) { remove(); throw error; }
   const server = http.createServer((req,res) => {
     const reply = (code, body='') => { res.writeHead(code, {'Content-Type':'text/plain; charset=utf-8'}); res.end(req.method==='HEAD'?'':body); };
@@ -46,7 +46,7 @@ export async function startPublicPreview({ port = 0 } = {}) {
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',()=>{server.off('error',reject);resolve();});});
   } catch(error) { remove(); throw error; }
   let closing;
-  return { baseUrl:`http://127.0.0.1:${server.address().port}`, close:()=>closing??=(new Promise((resolve,reject)=>{server.close(error=>{try{remove();}catch(e){reject(e);return;}error?reject(error):resolve();});server.closeIdleConnections();})) };
+  return { artifactRoot:release, baseUrl:`http://127.0.0.1:${server.address().port}`, close:()=>closing??=(new Promise((resolve,reject)=>{server.close(error=>{try{remove();}catch(e){reject(e);return;}error?reject(error):resolve();});server.closeIdleConnections();})) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

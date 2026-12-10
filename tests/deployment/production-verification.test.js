@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { verifyProduction } from '../../scripts/deployment/verify-production.mjs';
+import { normalizeAuditBaseUrl, verifyProduction } from '../../scripts/deployment/verify-production.mjs';
 
 const version='1234abcd';
 const baseUrl='https://example.test/portfolio/';
@@ -37,6 +37,14 @@ function fixture({exposeCV=false, stale=false, wrongMime=false}={}) {
   return {requests,run:()=>verifyProduction({artifactRoot:root,version,baseUrl,fetchImpl})};
 }
 describe('published release verification',()=>{
+  it('accepts HTTPS root and subdirectory destinations, and loopback HTTP only',()=>{
+    expect(normalizeAuditBaseUrl('https://example.test')).toBe('https://example.test/');
+    expect(normalizeAuditBaseUrl('https://example.test/portfolio')).toBe('https://example.test/portfolio/');
+    expect(normalizeAuditBaseUrl('http://127.0.0.1:5500')).toBe('http://127.0.0.1:5500/');
+    for (const invalid of ['http://example.test','file:///tmp/site','https://user:pass@example.test','https://example.test/?x=1','https://example.test/#section']) {
+      expect(()=>normalizeAuditBaseUrl(invalid)).toThrow();
+    }
+  });
   it('checks status, MIME and exact bytes with versioned public GETs, and HEAD-only blocked paths',async()=>{
     const f=fixture();
     const result=await f.run();

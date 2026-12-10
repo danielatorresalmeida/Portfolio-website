@@ -35,8 +35,20 @@ const blocked = [
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encode = relative => relative.split('/').map(encodeURIComponent).join('/');
 
+export function normalizeAuditBaseUrl(value) {
+  const url = new URL(value);
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+      url.username || url.password || url.search || url.hash) {
+    throw Error('Use an HTTPS site URL (or HTTP loopback), without credentials, query or fragment');
+  }
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return url.href;
+}
+
 export async function verifyProduction({artifactRoot, version, baseUrl = SITE, fetchImpl = fetch}) {
   if (!/^[0-9a-f]{8}$/i.test(version)) throw Error('Expected an eight-character release SHA');
+  const base = normalizeAuditBaseUrl(baseUrl);
   const homepage = fs.readFileSync(path.join(artifactRoot, 'index.html'), 'utf8');
   if (!homepage.includes('?v='+version) || homepage.includes('__ASSET_VERSION__')) {
     throw Error('Local release artifact has an unexpected version');
@@ -46,7 +58,7 @@ export async function verifyProduction({artifactRoot, version, baseUrl = SITE, f
     headers: {'Cache-Control':'no-cache'},
     signal: AbortSignal.timeout(15000)
   });
-  const url = relative => new URL(encode(relative), baseUrl.endsWith('/') ? baseUrl : baseUrl+'/');
+  const url = relative => new URL(encode(relative), base);
   const publicChecks = publicFiles.map(async ([label, relative, file, mime]) => {
     try {
       const canonical = url(relative);
@@ -78,12 +90,16 @@ export async function verifyProduction({artifactRoot, version, baseUrl = SITE, f
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [artifactRoot, version] = process.argv.slice(2);
-  if (!artifactRoot || !version) throw Error('Usage: verify-production.mjs RELEASE_DIR SHORT_SHA');
+  const [artifactRoot, version, ...args] = process.argv.slice(2);
+  if (!artifactRoot || !version || (args.length && (args.length !== 2 || args[0] !== '--base-url' || !args[1]))) {
+    throw Error('Usage: verify-production.mjs RELEASE_DIR SHORT_SHA [--base-url HTTPS_SITE_URL]');
+  }
+  const baseUrl = normalizeAuditBaseUrl(args[1] || SITE);
+  console.log('Read-only audit target: '+baseUrl);
   let report;
   // Pages may briefly serve an earlier artifact after deployment completes.
   for (let attempt=1; attempt<=6; attempt++) {
-    report = await verifyProduction({artifactRoot, version});
+    report = await verifyProduction({artifactRoot, version, baseUrl});
     console.log('Production verification attempt '+attempt+' for '+version);
     for (const result of report.results) console.log((result.ok?'PASS ':'FAIL ')+result.label+': '+result.detail);
     if (report.ok) break;
