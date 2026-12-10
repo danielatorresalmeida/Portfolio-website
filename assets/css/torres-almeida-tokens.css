@@ -1,4 +1,29 @@
 :root {
+  /* Typography: shared roles, with existing route-specific scale retained. */
+  --ta-font-display: Georgia, "Times New Roman", serif;
+  --ta-font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ta-font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --ta-weight-regular: 400;
+  --ta-weight-medium: 500;
+  --ta-weight-semibold: 600;
+  --ta-weight-ui-strong: 650;
+  --ta-weight-bold: 700;
+  --ta-weight-extra-bold: 800;
+  --ta-leading-body: 1.65;
+  --ta-leading-display: 1.15;
+  --ta-leading-immersive-body: 1.55;
+  --ta-leading-journey-display: 1.12;
+  --ta-leading-immersive-display: 1.08;
+  --ta-leading-cv-section: 1.3;
+  --ta-size-portfolio-title: clamp(2.6rem, 4.2vw, 3.8rem);
+  --ta-size-cv-title: clamp(32px, 4vw, 52px);
+  --ta-size-cv-section: clamp(24px, 3vw, 30px);
+  --ta-size-journey-title: clamp(3rem, 7vw, 6.5rem);
+  --ta-size-immersive-title: clamp(3.2rem, 7vw, 7.5rem);
+  --ta-size-opus-title: clamp(3.5rem, 10vw, 7.3rem);
+  --ta-tracking-display: -.025em;
+  --ta-tracking-title: -.035em;
+
   --ta-dark-bg: #14241e;
   --ta-dark-panel: #20362c;
   --ta-dark-raised: #2a4035;
