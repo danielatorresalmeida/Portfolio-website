@@ -90,6 +90,17 @@ async function run() {
         document.head.appendChild(style);
       `);
 
+      // This is a component snapshot, not a header snapshot. Chrome's
+      // element screenshot may scroll a tall grid under a sticky header.
+      // Keep the header in normal flow and retain the established crop offset;
+      // sticky behavior and anchor clearance are tested in the Selenium smoke suite.
+      if (snapshot.name === "home-project-grid") {
+        await driver.executeScript(`
+          document.querySelector(".topbar").style.setProperty("position", "relative", "important");
+          document.documentElement.style.setProperty("scroll-padding-top", "5.5rem");
+        `);
+      }
+
       const element = await driver.findElement(By.css(snapshot.selector));
       await driver.executeScript("arguments[0].scrollIntoView({ block: 'start' });", element);
       const readinessError = await driver.executeAsyncScript(`
