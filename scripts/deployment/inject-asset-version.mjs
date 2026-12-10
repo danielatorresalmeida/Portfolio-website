@@ -7,8 +7,8 @@ export const ASSET_VERSION_TOKEN = "__ASSET_VERSION__";
 
 const IGNORED_DIRECTORIES = new Set([".git", "node_modules"]);
 
-function collectHtmlFiles(rootDir) {
-  const htmlFiles = [];
+function collectVersionedFiles(rootDir) {
+  const versionedFiles = [];
   const stack = [rootDir];
 
   while (stack.length > 0) {
@@ -23,13 +23,13 @@ function collectHtmlFiles(rootDir) {
         return;
       }
 
-      if (entry.isFile() && entry.name.toLowerCase().endsWith(".html")) {
-        htmlFiles.push(entryPath);
+      if (entry.isFile() && /\.(?:html|css)$/i.test(entry.name)) {
+        versionedFiles.push(entryPath);
       }
     });
   }
 
-  return htmlFiles;
+  return versionedFiles;
 }
 
 function countOccurrences(source, token) {
@@ -42,11 +42,11 @@ export function injectAssetVersion(rootDir, version) {
   }
 
   const resolvedRoot = path.resolve(rootDir);
-  const htmlFiles = collectHtmlFiles(resolvedRoot);
+  const versionedFiles = collectVersionedFiles(resolvedRoot);
   let updatedFiles = 0;
   let replacedTokens = 0;
 
-  htmlFiles.forEach((filePath) => {
+  versionedFiles.forEach((filePath) => {
     const source = fs.readFileSync(filePath, "utf8");
     if (!source.includes(ASSET_VERSION_TOKEN)) return;
 
@@ -57,7 +57,7 @@ export function injectAssetVersion(rootDir, version) {
   });
 
   return {
-    scannedFiles: htmlFiles.length,
+    scannedFiles: versionedFiles.length,
     updatedFiles,
     replacedTokens,
   };
@@ -96,7 +96,7 @@ function runCli() {
   const { rootDir, version } = parseCliArgs(process.argv.slice(2));
   const result = injectAssetVersion(rootDir, version);
   console.log(
-    `Injected version ${version} into ${result.updatedFiles} HTML file(s); replaced ${result.replacedTokens} token(s).`
+    `Injected version ${version} into ${result.updatedFiles} HTML/CSS file(s); replaced ${result.replacedTokens} token(s).`
   );
 }
 
