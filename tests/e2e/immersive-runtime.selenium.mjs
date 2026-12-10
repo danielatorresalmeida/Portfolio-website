@@ -6,12 +6,12 @@ import chrome from 'selenium-webdriver/chrome.js';
 import { startStaticServer } from './_shared.mjs';
 
 const software = process.env.IMMERSIVE_RENDERER !== 'hardware';
-const artifactDir = path.resolve('tests/visual/immersive-runtime');
+const artifactDir = path.resolve('tests/visual/artifacts/immersive-runtime');
 const chapters = ['music','logic','interfaces','interaction','backend','opus','next'];
 const wait = (driver, condition, message, timeout=60000) => driver.wait(condition,timeout,message);
 const click = async(driver, selector) => {
   const button = await driver.findElement(By.css(selector));
-  await wait(driver,()=>button.isDisplayed() && button.isEnabled(), 'Control unavailable: '+selector,15000);
+  await wait(driver,async()=>await button.isDisplayed() && await button.isEnabled(), 'Control unavailable: '+selector,15000);
   await button.click();
 };
 
