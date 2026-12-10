@@ -3,18 +3,23 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "sync:home": "node scripts/sync-home-route.mjs",
-    "check:home": "node scripts/sync-home-route.mjs --check",
-    "test": "npm run check:home && npm run check:resumes && vitest run",
-    "test:watch": "vitest",
+    "sync:home": "node scripts/build/sync-home-route.mjs",
+    "check:home": "node scripts/build/sync-home-route.mjs --check",
+    "test": "npm run check:home && npm run check:resumes && npm run test:immersive && vitest run --exclude \"immersive/**\"",
+    "test:watch": "vitest --exclude \"immersive/**\"",
+    "test:immersive": "node immersive/tools/verify-release.mjs --strict && node immersive/tools/run-tests.mjs",
     "test:e2e": "node tests/e2e/smoke.selenium.mjs",
-    "test:a11y": "node scripts/run-accessibility-checks.mjs",
+    "test:a11y": "node scripts/validation/run-accessibility-checks.mjs",
     "test:visual": "node tests/e2e/visual-regression.selenium.mjs",
-    "validate:links": "node scripts/validate-links-assets.mjs",
-    "build:resumes": "node scripts/build-resumes.mjs",
-    "check:resumes": "node scripts/build-resumes.mjs --check",
-    "build:profile": "node scripts/build-profile.mjs && npm run sync:home",
-    "check:dns": "node scripts/check-domain-dns.mjs"
+    "validate:links": "node scripts/validation/validate-links-assets.mjs",
+    "build:resumes": "node scripts/build/build-resumes.mjs",
+    "check:resumes": "node scripts/build/build-resumes.mjs --check",
+    "build:profile": "node scripts/build/build-profile.mjs && npm run sync:home",
+    "check:public": "node scripts/deployment/build-public.mjs --check",
+    "build:public": "node scripts/deployment/build-public.mjs",
+    "check:dns": "node scripts/deployment/check-domain-dns.mjs",
+    "preview": "node scripts/deployment/preview-public.mjs",
+    "test:public-http": "node --test tests/deployment/public-http.node-test.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.11.1",
@@ -22,7 +27,7 @@
     "pixelmatch": "^7.1.0",
     "pngjs": "^7.0.0",
     "selenium-webdriver": "^4.41.0",
-    "vitest": "^2.1.9",
+    "vitest": "5.1.2",
     "yaml": "^2.8.2"
   }
 }

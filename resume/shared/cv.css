@@ -1,3 +1,4 @@
+@import url("../../assets/css/torres-almeida-tokens.css");
 :root{--content-max-width:1180px;--bg:#0b1020;--panel:#131c30;--text:#f0f3fa;--muted:#c1cde0;--line:#37465e;--link:#a7cdff;color-scheme:dark;font-family:Arial,Helvetica,sans-serif}
 :root[data-theme=light]{--bg:#f1f4f8;--panel:#fff;--text:#18263b;--muted:#40536d;--line:#becada;--link:#174f96;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:16px;line-height:1.55}a{color:var(--link);text-underline-offset:3px}button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--panel);padding:8px 12px}a:focus-visible,button:focus-visible{outline:3px solid var(--link);outline-offset:4px}.container{max-width:960px;width:calc(100% - 40px);margin:auto}.topbar{padding:30px 0 24px;border-bottom:1px solid var(--line)}h1{font-size:30px;line-height:1.2;margin:0 0 8px}#professional-title{font-size:19px;font-weight:600;margin:0 0 4px}.meta{color:var(--muted);margin:0 0 8px}.contact-links{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}.contact-links button{padding:0;border:0;background:none;color:var(--link);text-decoration:underline}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:20px}.home-btn{margin-left:auto}.resume{padding:26px 0}.cv-page{background:var(--panel);border:1px solid var(--line);padding:28px 32px;margin-bottom:24px;border-radius:8px}section+section{margin-top:24px}h2{font-size:16px;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}h3{font-size:16px;line-height:1.4;margin:0}p{margin:6px 0}.item+.item{margin-top:16px}.when,.project-tech{font-size:14px;color:var(--muted);font-weight:400}.project-tech{display:block}.project-links{font-size:13px;overflow-wrap:anywhere}.skill-list{margin:0}.skill-list>div{margin:8px 0}dt{font-weight:bold}dd{margin:0;color:var(--muted)}ul{margin:6px 0;padding-left:20px}li+li{margin-top:3px}.developing{font-size:14px}.footer{font-size:13px;color:var(--muted);padding-bottom:24px}.skip-link{position:absolute;top:8px;left:8px;transform:translateY(-200%);padding:8px 12px;background:var(--panel);z-index:10}.skip-link:focus{transform:none}
@@ -8,3 +9,646 @@
  body{font-size:10.5pt;line-height:1.34;background:#fff}.container{width:100%;max-width:none}.topbar{padding:0 0 10pt;margin:0 0 12pt}h1{font-size:23pt;margin-bottom:5pt}#professional-title{font-size:12pt}.meta,.contact-links{font-size:9.5pt}.contact-links{gap:4pt 10pt}.contact-links button{display:none}.actions,.skip-link,.footer{display:none!important}.resume{padding:0}.cv-page{border:0;border-radius:0;padding:0;margin:0}.cv-page-two{break-before:page;padding-top:0}section+section{margin-top:13pt}h2{font-size:10.5pt;padding-bottom:4pt;margin-bottom:7pt}h3{font-size:10.5pt}.when,.project-tech{font-size:9.5pt}.project-links{font-size:8.5pt}.developing{font-size:9.5pt}.skill-list>div{margin:5pt 0}p{margin:4pt 0}.item+.item{margin-top:10pt}.item,section{break-inside:avoid}a{text-decoration:none}li+li{margin-top:2pt}
 }
 @media print { a:focus, a:focus-visible, button:focus { outline: none !important; } }
+
+/* Torres Almeida identity v1 - terminal */
+
+@media screen {
+:root {
+  --bg: var(--ta-dark-bg);
+  --panel: var(--ta-dark-panel);
+  --text: var(--ta-dark-text);
+  --muted: var(--ta-dark-muted);
+  --line: var(--ta-dark-line);
+  --link: var(--ta-dark-accent);
+}
+
+:root[data-theme="light"] {
+  --bg: var(--ta-light-bg);
+  --panel: var(--ta-light-panel);
+  --text: var(--ta-light-text);
+  --muted: var(--ta-light-muted);
+  --line: var(--ta-light-line);
+  --link: var(--ta-light-accent);
+}
+
+}
+
+
+/* Torres Almeida CV redesign v1 */
+
+@media screen {
+
+    :root {
+        --cv-highlight: var(--ta-dark-gold, #d8bd83);
+        --cv-action: var(--ta-dark-accent, #b8d7bf);
+        --cv-action-text: #14241e;
+    }
+
+    :root[data-theme="light"] {
+        --cv-highlight: var(--ta-light-gold, #80652e);
+        --cv-action: var(--ta-light-accent, #285b46);
+        --cv-action-text: #ffffff;
+    }
+
+    body {
+        font-family: system-ui, -apple-system,
+                     BlinkMacSystemFont, "Segoe UI",
+                     sans-serif;
+        line-height: 1.65;
+    }
+
+    .container {
+        max-width: 1080px;
+    }
+
+    /* Identity and header */
+
+    .topbar {
+        padding: 48px 0 32px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+    }
+
+    .identity h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(32px, 4vw, 52px);
+        font-weight: 500;
+        letter-spacing: -.035em;
+        line-height: 1.15;
+        margin-bottom: 14px;
+    }
+
+    #professional-title {
+        color: var(--link);
+        font-size: clamp(16px, 2vw, 20px);
+        font-weight: 600;
+    }
+
+    .meta {
+        margin-top: 6px;
+        margin-bottom: 18px;
+    }
+
+    .contact-links {
+        gap: 8px;
+    }
+
+    .contact-links :is(a, button) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 8px 14px;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        text-decoration: none;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+        max-width: 100%;
+    }
+
+    .actions {
+        margin-top: 24px;
+        gap: 10px;
+    }
+
+    .actions :is(button, a) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 10px 16px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--panel);
+        color: var(--text);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    #print-btn {
+        background: var(--cv-action);
+        color: var(--cv-action-text);
+        border-color: var(--cv-action);
+    }
+
+    .contact-links :is(a, button):hover,
+    .actions :is(a, button):hover {
+        box-shadow: inset 0 0 0 1px currentColor;
+    }
+
+    /* Independent sections */
+
+    .resume {
+        padding-top: 36px;
+        padding-bottom: 36px;
+    }
+
+    #cv-content {
+        display: grid;
+        gap: 24px;
+    }
+
+    .cv-page {
+        display: grid;
+        gap: 24px;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        margin: 0;
+    }
+
+    .cv-section {
+        min-width: 0;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: clamp(20px, 3vw, 32px);
+        margin: 0;
+    }
+
+    .cv-section h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 500;
+        font-size: clamp(24px, 3vw, 30px);
+        line-height: 1.3;
+        color: var(--text);
+        letter-spacing: -.02em;
+        text-transform: none;
+        padding-bottom: 14px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .cv-section h3 {
+        font-size: 17px;
+        line-height: 1.45;
+    }
+
+    .cv-section p {
+        overflow-wrap: anywhere;
+    }
+
+    #intro-section {
+        border-left: 4px solid var(--cv-action);
+    }
+
+    #intro-section > p {
+        font-size: 17px;
+        max-width: 82ch;
+        margin-bottom: 0;
+    }
+
+    /* Technology groups */
+
+    .skill-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .skill-list > div {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        margin: 0;
+        padding: 18px;
+        min-width: 0;
+    }
+
+    .skill-list dt {
+        color: var(--text);
+        font-size: 15px;
+        margin-bottom: 12px;
+    }
+
+    .skill-list dd,
+    .project-tech {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .cv-tag {
+        display: inline-block;
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--text);
+        font-size: 12px;
+        line-height: 1.5;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .cv-tag-separator {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .developing {
+        background: var(--bg);
+        border-left: 3px solid var(--cv-highlight);
+        padding: 16px;
+        border-radius: 0 9px 9px 0;
+        margin: 18px 0 0;
+        line-height: 1.7;
+    }
+
+    /* Experience and training */
+
+    #experience-col .item,
+    #training-col .item {
+        padding: 18px 0;
+        margin: 0;
+    }
+
+    #experience-col .item + .item,
+    #training-col .item + .item {
+        border-top: 1px solid var(--line);
+    }
+
+    #experience-col .item:first-of-type,
+    #training-col .item:first-of-type {
+        padding-top: 0;
+    }
+
+    .when {
+        display: block;
+        margin-top: 5px;
+        color: var(--link);
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .item ul {
+        margin-top: 12px;
+        padding-left: 20px;
+    }
+
+    .item li + li {
+        margin-top: 6px;
+    }
+
+    /* Selected projects */
+
+    #projects-col .item {
+        background: var(--bg);
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        margin-top: 14px;
+    }
+
+    #projects-col [data-project-id="opus"] {
+        border-left: 4px solid var(--cv-highlight);
+    }
+
+    #projects-col .item h3 {
+        font-size: 19px;
+    }
+
+    .project-tech {
+        margin-top: 12px;
+        margin-bottom: 14px;
+        font-weight: 400;
+    }
+
+    .project-links {
+        margin-top: 16px;
+        line-height: 1.8;
+    }
+
+    .project-links a {
+        color: var(--link);
+        text-underline-offset: 4px;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+
+    .project-links a:hover {
+        color: var(--text);
+    }
+
+    .footer {
+        padding-bottom: 30px;
+        text-align: center;
+    }
+}
+
+@media screen and (max-width: 680px) {
+
+    .topbar {
+        padding: 28px 0 24px;
+    }
+
+    .skill-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cv-section {
+        padding: 20px;
+    }
+
+    #projects-col .item {
+        padding: 16px;
+    }
+
+    .actions .home-btn {
+        margin-left: 0;
+    }
+
+    .cv-page,
+    #cv-content {
+        gap: 16px;
+    }
+}
+
+/* Print remains linear, compact and theme-independent. */
+
+@media print {
+
+    :root,
+    :root[data-theme="light"],
+    :root[data-theme="dark"] {
+        color-scheme: light;
+        --bg: #ffffff;
+        --panel: #ffffff;
+        --text: #17241d;
+        --muted: #35463c;
+        --line: #a6b3a7;
+        --link: #285b46;
+    }
+
+    .cv-tag,
+    .cv-tag-separator {
+        display: inline;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+    }
+
+    .cv-section {
+        box-shadow: none;
+    }
+}
+
+
+/* Torres Almeida CV UX v2 */
+
+@media screen {
+
+    .topbar {
+        padding: 0 0 34px;
+    }
+
+    .cv-header-layout {
+        display: block;
+    }
+
+    .cv-header-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 22px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .cv-eyebrow {
+        color: var(--link);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .14em;
+    }
+
+    .cv-preferences {
+        margin: 0;
+        justify-content: flex-end;
+    }
+
+    .cv-header-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 28px;
+        padding-top: 40px;
+    }
+
+    .identity {
+        min-width: 0;
+    }
+
+    .identity h1 {
+        margin-bottom: 16px;
+    }
+
+    .identity .meta {
+        margin-bottom: 24px;
+    }
+
+    .contact-links {
+        gap: 10px 18px;
+    }
+
+    .contact-links :is(a, button) {
+        justify-content: flex-start;
+        padding: 8px 0;
+        border: 0;
+        background: transparent;
+        color: var(--link);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    .contact-links :is(a, button):hover {
+        box-shadow: none;
+        color: var(--text);
+    }
+
+    .contact-links :is(a, button)::before {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+        margin-right: 7px;
+        background: currentColor;
+        mask-size: contain;
+        mask-repeat: no-repeat;
+        mask-position: center;
+        content: "";
+    }
+
+    .contact-links a:first-child::before {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cellipse cx='12' cy='12' rx='4' ry='9'/%3E%3Cpath d='M3 12h18'/%3E%3C/svg%3E");
+    }
+
+    .contact-links a[href*="github.com"]::before {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16'/%3E%3C/svg%3E");
+    }
+
+    .contact-links a[href*="linkedin.com"]::before {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M8 11v6m0-10v1m4 9v-6m0 3c0-4 5-4 5 0v3'/%3E%3C/svg%3E");
+    }
+
+    .contact-links :is(
+        [data-contact-reveal="email"],
+        a[href^="mailto:"]
+    )::before {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='m3 7 9 6 9-6'/%3E%3C/svg%3E");
+    }
+
+    .contact-links :is(
+        [data-contact-reveal="phone"],
+        a[href^="tel:"]
+    )::before {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M5 3h4l2 5-3 2c2 4 3 5 6 6l2-3 5 2v4c0 2-2 2-4 2C8 20 4 16 3 7c0-2 0-4 2-4Z'/%3E%3C/svg%3E");
+    }
+
+    .cv-download {
+        margin: 0;
+    }
+
+    .cv-download #print-btn {
+        min-height: 48px;
+        padding-inline: 20px;
+    }
+
+    .cv-availability {
+        padding: 22px 28px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+    }
+
+    .cv-availability h2 {
+        font-family: inherit;
+        font-size: 12px;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--cv-highlight);
+        border: 0;
+        padding: 0;
+        margin: 0 0 18px;
+    }
+
+    .cv-availability-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+    }
+
+    .cv-availability-grid > div {
+        padding-left: 16px;
+        border-left: 2px solid var(--cv-highlight);
+        min-width: 0;
+    }
+
+    .cv-availability-grid span {
+        display: block;
+        color: var(--muted);
+        font-size: 14px;
+        margin-bottom: 6px;
+    }
+
+    .cv-availability-grid strong {
+        display: block;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    #intro-section > p {
+        max-width: 96ch;
+        line-height: 1.8;
+    }
+
+    .skill-list {
+        align-items: start;
+    }
+
+    .skill-list > div {
+        padding: 18px 20px;
+    }
+
+    .cv-page,
+    #cv-content {
+        gap: 26px;
+    }
+
+    .cv-section {
+        padding: clamp(22px, 3vw, 34px);
+    }
+
+    #projects-col .item {
+        padding: 24px;
+    }
+}
+
+@media screen and (max-width: 800px) {
+
+    .cv-header-main {
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 28px;
+        gap: 18px;
+    }
+
+    .cv-download {
+        justify-content: flex-start;
+    }
+}
+
+@media screen and (max-width: 600px) {
+
+    .cv-header-top {
+        padding: 14px 0;
+    }
+
+    .cv-preferences {
+        gap: 6px;
+    }
+
+    .cv-preferences button {
+        padding: 8px 10px;
+    }
+
+    .cv-availability {
+        padding: 20px;
+    }
+
+    .cv-availability-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .cv-section,
+    #projects-col .item {
+        padding: 20px;
+    }
+
+    .cv-page,
+    #cv-content {
+        gap: 18px;
+    }
+}
+
+@media print {
+
+    .cv-header-top,
+    .cv-availability {
+        display: none !important;
+    }
+}

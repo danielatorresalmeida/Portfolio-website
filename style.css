@@ -1,4 +1,4 @@
-﻿/* === Theme variables — DARK by default === */
+/* === Theme variables — DARK by default === */
 :root {
   /* DARK */
   --bg: #0b0c10;
@@ -2758,4 +2758,77 @@ html[lang="en"] #about .technical-card:first-child h4 {
   #projects .grid.cards .tags,
   #projects .grid.cards .links { justify-content: flex-start; }
   .project-more summary { text-align: left; }
+}
+
+/* Professional portfolio: optional journey navigation */
+.portfolio-journey-links { display:flex; flex-wrap:wrap; gap:.65rem; margin-top:.85rem; }
+.portfolio-journey-links a { max-width:100%; white-space:normal; }
+
+
+/* Professional layout refinement v1 */
+
+@media screen {
+    body.portfolio-page:has(#skills.core-stack)
+    #skills .core-stack-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #skills .core-stack-card {
+        padding: 22px;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #about .profile-story {
+        text-align: left !important;
+        margin-inline: 0 !important;
+        line-height: 1.75;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #figma-designs {
+        padding-block: 36px !important;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #about {
+        padding-top: 36px !important;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #courses .training-grid article {
+        text-align: left !important;
+        padding: 24px;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #projects .project-filter-help {
+        text-align: left;
+    }
+}
+
+@media screen and (min-width: 900px) {
+    body.portfolio-page:has(#skills.core-stack)
+    #experience .timeline .item {
+        display: grid !important;
+        grid-template-columns: minmax(140px, 185px) minmax(0, 1fr) !important;
+        gap: 24px;
+        padding: 24px !important;
+        align-items: start;
+        text-align: left !important;
+    }
+
+    body.portfolio-page:has(#skills.core-stack)
+    #experience .timeline .what {
+        text-align: left !important;
+        margin: 0;
+    }
+}
+
+@media screen and (max-width: 680px) {
+    body.portfolio-page:has(#skills.core-stack)
+    #skills .core-stack-grid {
+        grid-template-columns: 1fr;
+    }
 }

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>From Music to Software | Torres Almeida Digital</title>
+<meta name="description" content="An optional immersive journey through software development projects.">
+<script src="../assets/js/preferences.js?v=__ASSET_VERSION__"></script>
+<script src="./entry-theme.js"></script>
+
+<link rel="stylesheet" href="./world.css">
+<link rel="stylesheet" href="../assets/css/preference-controls.css?v=__ASSET_VERSION__">
+
+<script type="module" src="./world.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#content" data-en="Skip to content" data-pt="Saltar para o conteúdo">Skip to content</a>
+<header class="hud"><a class="brand" href="../home/">TORRES ALMEIDA<span>.</span></a><nav aria-label="Portfolio" data-aria-en="Portfolio" data-aria-pt="Portefólio"><a href="../home/#projects" data-en="Projects" data-pt="Projetos">Projects</a><a href="../resume-site-only/">CV</a><a id="reading-toggle" href="../journey/" data-en="Reading view" data-pt="Versão de leitura">Reading view</a></nav><button
+    id="language"
+    class="preference-control preference-language"
+    type="button"
+    aria-label="Switch language to European Portuguese"
+    hidden>
+    PT
+</button></header>
+<main id="content" tabindex="-1">
+<section id="entry" class="entry">
+<div class="entry-copy">
+<p class="eyebrow" data-en="AN INTERACTIVE DEVELOPER JOURNEY" data-pt="UM PERCURSO INTERATIVO EM DESENVOLVIMENTO DE SOFTWARE">AN INTERACTIVE DEVELOPER JOURNEY</p>
+<h1 data-en="From music to software." data-pt="Da música ao software.">From music to software.</h1>
+<p class="lead" data-en="Explore the projects and decisions that shaped my development journey." data-pt="Explora os projetos e as decisões que moldaram o meu percurso em desenvolvimento de software.">Explore the projects and decisions that shaped my development journey.</p>
+<div class="actions"><button id="enter" class="primary" type="button" hidden data-en="Enter the 3D world" data-pt="Entrar no mundo 3D">Enter the 3D world</button><button id="cancel-entry" class="secondary" type="button" hidden data-en="Cancel loading" data-pt="Cancelar carregamento">Cancel loading</button><a class="secondary" href="../journey/" data-en="Reading view" data-pt="Modo de leitura">Reading view</a></div>
+<p class="entry-audio-note" data-en="Entering the 3D world enables ambient sound by default. You can mute it at any time." data-pt="Ao entrar no mundo 3D, o som ambiente é ativado por predefinição. Podes silenciá-lo a qualquer momento.">Entering the 3D world enables ambient sound by default. You can mute it at any time.</p>
+<p id="entry-status" role="status"></p>
+</div>
+<div class="cover-art" aria-hidden="true"><svg viewBox="0 0 560 480">
+<defs><linearGradient id="tile" x2="0" y2="1"><stop stop-color="#ced8c6"/><stop offset="1" stop-color="#819783"/></linearGradient></defs>
+<path d="M60 270 280 145 500 270 280 399Z" fill="#b8b39b"/><path d="M60 270 280 399 280 425 60 296Z" fill="#7a806c"/><path d="M280 399 500 270 500 296 280 425Z" fill="#a09e83"/>
+<path d="M96 258 280 153 464 258 280 363Z" fill="url(#tile)"/>
+<path d="M118 279 280 187 442 279" fill="none" stroke="#bd9e66" stroke-width="9"/>
+<g fill="#243c32" stroke="#172c24" stroke-width="2"><path d="M117 205 211 153 252 177 160 230Z"/><path d="M117 205V238L160 263V230Z"/><path d="M160 230 252 177V210L160 263Z"/></g>
+<path d="M128 231 159 249 227 210 196 192Z" fill="#f1ede4"/><g stroke="#273b32" stroke-width="3"><path d="m135 235 67-39m-60 43 67-39m-60 43 67-39m-60 43 67-39"/></g>
+<path d="M313 169 400 218 400 292 313 243Z" fill="#234238" stroke="#b79a61" stroke-width="6"/><path d="M325 195 386 230M325 211 374 239M325 227 380 258" stroke="#c5dec6" stroke-width="4"/>
+<g fill="#d6e0ce" stroke="#617b6a" stroke-width="2"><path d="M248 288 280 270 312 288 280 307Z"/><path d="M248 288V319L280 337V307Z"/><path d="M280 307 312 288V319L280 337Z"/></g>
+<g fill="#f7e5b7"><circle cx="280" cy="128" r="5"/><circle cx="471" cy="244" r="5"/><circle cx="88" cy="245" r="5"/></g>
+<g stroke="#b79a61" stroke-opacity=".65" fill="none"><path d="M70 95Q280 25 490 95"/><path d="M70 106Q280 36 490 106"/><path d="M70 117Q280 47 490 117"/><path d="M70 128Q280 58 490 128"/><path d="M70 139Q280 69 490 139"/></g>
+</svg><p>00 — 06 / LEARNING BY BUILDING</p></div>
+</section>
+<section id="experience" class="experience" hidden aria-label="Interactive world" data-aria-en="Interactive world" data-aria-pt="Mundo interativo">
+<div class="world-top">
+    <div class="camera-toolbar" role="group" aria-label="Camera controls" id="camera-toolbar"><button id="overview" type="button" data-en="World overview" data-pt="Vista geral">World overview</button><div id="navigation-modes" class="navigation-modes" role="group" aria-label="Drag mode"><button id="nav-pan" type="button" aria-pressed="true" aria-label="Pan" title="Pan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-en="Move" data-pt="Deslocar">Move</span></button><button id="nav-orbit" type="button" aria-pressed="false" aria-label="Rotate" title="Rotate"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/><path d="M7 12c0 3 2 5 5 5" stroke-dasharray="1 3"/></svg><span data-en="Rotate" data-pt="Rodar">Rotate</span></button></div><button id="left" type="button" aria-label="Rotate left">↶</button><button id="right" type="button" aria-label="Rotate right">↷</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="nav-help-toggle" type="button" aria-label="Navigation help" aria-expanded="false" aria-controls="nav-help" title="Navigation help">?</button><section id="nav-help" class="navigation-help" hidden aria-labelledby="nav-help-title"><div class="navigation-help-heading"><h2 id="nav-help-title" data-en="Explore the world" data-pt="Explorar o mundo">Explore the world</h2><button id="nav-help-close" type="button" aria-label="Close navigation help">×</button></div><p id="nav-help-primary"></p><p id="nav-help-secondary"></p><p data-en="Middle-drag: move. Scroll over a detail: zoom. Click: interact." data-pt="Arrasta com o botão central: deslocar. Roda do rato sobre um detalhe: zoom. Clique: interagir.">Middle-drag: move. Scroll over a detail: zoom. Click: interact.</p><p data-en="Touch: choose a mode and drag with one finger. Use two fingers to zoom, move or twist to rotate." data-pt="Toque: escolhe um modo e arrasta com um dedo. Usa dois dedos para ampliar, deslocar ou rodar.">Touch: choose a mode and drag with one finger. Use two fingers to zoom, move or twist to rotate.</p><p data-en="Keyboard: focus the world; arrows move, Q/E rotate, +/− zoom. Overview resets the view." data-pt="Teclado: foca o mundo; setas deslocam, Q/E rodam, +/− ampliam/afastam. Vista geral repõe a vista.">Keyboard: focus the world; arrows move, Q/E rotate, +/− zoom. Overview resets the view.</p><p data-en="The compass around the TA emblem marks geographic north, east, south and west. It is fixed to the world." data-pt="A bússola em torno do emblema TA indica o norte, este, sul e oeste geográficos. Está fixa ao mundo.">The compass around the TA emblem marks geographic north, east, south and west. It is fixed to the world.</p><label for="navigation-preference" data-en="Navigation preference" data-pt="Preferência de navegação">Navigation preference</label><select id="navigation-preference"><option value="pan" data-en="Map · drag to move" data-pt="Mapa · arrastar para deslocar">Map · drag to move</option><option value="orbit" data-en="Classic 3D · drag to rotate" data-pt="3D clássico · arrastar para rodar">Classic 3D · drag to rotate</option></select></section></div>
+    <div class="world-actions">
+        <button id="environment-toggle" type="button" aria-expanded="false" aria-controls="environment-panel">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#233b31"/><circle cx="15" cy="12" r="2" fill="#233b31"/><circle cx="8" cy="18" r="2" fill="#233b31"/></svg>
+            <span data-en="Environment" data-pt="Ambiente">Environment</span>
+            <span id="environment-time-summary" class="environment-time-summary" aria-hidden="true">12:00:00</span>
+        </button>
+        <button id="weather-audio-quick" type="button" aria-label="Ambient sound" aria-pressed="true" title="Mute ambient sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><g data-playing><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></g><g data-muted style="display:none"><path d="m16 9 6 6m0-6-6 6"/></g></svg>
+        </button>
+        <button id="exit" type="button" data-en="Back to entrance" data-pt="Voltar à entrada">Back to entrance</button>
+    </div>
+</div>
+<aside id="environment-panel" class="environment-controls environment-drawer" hidden aria-labelledby="environment-title">
+    <div class="environment-heading">
+        <div><p class="eyebrow" data-en="MAKE IT YOUR OWN" data-pt="PERSONALIZA O AMBIENTE">MAKE IT YOUR OWN</p><h2 id="environment-title" data-en="Environment" data-pt="Ambiente">Environment</h2></div>
+        <button id="environment-close" type="button" data-en="Close" data-pt="Fechar">Close</button>
+    </div>
+    <section class="environment-section" aria-labelledby="environment-time-title">
+        <h3 id="environment-time-title" data-en="Time &amp; location" data-pt="Hora e localização">Time &amp; location</h3>
+        <div class="clock-display">
+            <svg id="analog-clock" viewBox="0 0 100 100" role="img" aria-label="Simulation time">
+                <circle cx="50" cy="50" r="47" fill="#172c24" stroke="#b79a61" stroke-width="1.5"/><circle cx="50" cy="50" r="43" fill="none" stroke="#546b57" stroke-width=".65"/>
+<path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(0 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(6 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(12 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(18 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(24 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(30 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(36 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(42 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(48 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(54 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(60 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(66 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(72 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(78 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(84 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(90 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(96 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(102 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(108 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(114 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(120 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(126 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(132 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(138 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(144 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(150 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(156 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(162 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(168 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(174 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(180 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(186 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(192 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(198 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(204 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(210 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(216 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(222 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(228 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(234 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(240 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(246 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(252 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(258 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(264 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(270 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(276 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(282 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(288 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(294 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(300 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(306 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(312 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(318 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(324 50 50)"/><path d="M50 9v5" stroke="#d9bc80" stroke-width="1.4" transform="rotate(330 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(336 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(342 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(348 50 50)"/><path d="M50 9v2" stroke="#718378" stroke-width="0.7" transform="rotate(354 50 50)"/><g fill="#d9bc80" font-size="8" font-family="Georgia" text-anchor="middle"><text x="50" y="23">12</text><text x="79" y="53">3</text><text x="50" y="83">6</text><text x="21" y="53">9</text></g>
+                <path id="clock-hour" d="M50 53V31" stroke="#eee5d1" stroke-width="3" stroke-linecap="round"/><path id="clock-minute" d="M50 54V19" stroke="#d9bc80" stroke-width="1.9" stroke-linecap="round"/><path id="clock-second" d="M50 58V15" stroke="#cd916e" stroke-width=".8"/><circle cx="50" cy="50" r="2.3" fill="#d9bc80"/>
+            </svg><div><span class="clock-caption" data-en="SIMULATED DATE" data-pt="DATA SIMULADA">SIMULATED DATE</span><strong id="clock-date-label"></strong></div>
+        </div>
+        <div class="environment-field">
+            <label for="environment-time" data-en="Time" data-pt="Hora">Time</label>
+            <input id="environment-time" step="1"
+            type="time"
+            value="12:00:00"
+            required>
+        </div>
+        <label class="local-clock-toggle">
+        <input id="local-clock"
+            type="checkbox"
+            checked>
+
+        <span data-en="Local time"
+              data-pt="Hora local">Local time</span>
+    </label>
+        <button id="solar-location"
+    type="button"
+    aria-pressed="false"
+    data-en="Use location"
+    data-pt="Usar localização">
+    Use location
+</button>
+        <span id="solar-status"
+    class="solar-status"
+    role="status"
+    data-en="Estimated daylight"
+    data-pt="Horário solar estimado">
+    Estimated daylight
+</span>
+        <p class="environment-note" data-en="Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather." data-pt="A localização é opcional. As coordenadas do dispositivo são arredondadas e mantidas em memória. As coordenadas manuais são usadas localmente, exceto na consulta opcional do fuso com arredondamento. Voltar à entrada elimina as coordenadas da sessão. Desativar a localização interrompe também a meteorologia real.">Location is optional. Device coordinates are rounded and held in memory. Manual coordinates are used locally except for the optional rounded zone lookup. Leaving 3D clears the session coordinates. Disabling location also stops live weather.</p>
+        <div class="environment-field"><label for="simulation-zone" data-en="Time zone" data-pt="Fuso horário">Time zone</label><select id="simulation-zone"><option value="auto" data-en="Automatic / device" data-pt="Automático / dispositivo">Automatic / device</option></select></div>
+        <button id="zone-lookup" type="button" data-en="Resolve zone from coordinates" data-pt="Resolver fuso pelas coordenadas">Resolve zone from coordinates</button>
+        <p class="environment-note" data-en="Optional: sends coordinates rounded to 0.1° to Open-Meteo to resolve the time zone. Near borders, select the zone manually for accuracy. Manual selection needs no network request." data-pt="Opcional: envia coordenadas arredondadas a 0,1° à Open-Meteo para resolver o fuso. Junto a fronteiras, seleciona o fuso manualmente para maior precisão. A seleção manual não requer rede.">Optional: sends coordinates rounded to 0.1° to Open-Meteo to resolve the time zone. Near borders, select the zone manually for accuracy. Manual selection needs no network request.</p>
+        <p id="zone-status" class="environment-note"></p>
+    </section>
+    <details class="environment-section calendar-settings">
+        <summary data-en="Calendar &amp; seasons" data-pt="Calendário e estações">Calendar &amp; seasons</summary>
+        <label class="local-clock-toggle"><input id="calendar-auto" type="checkbox" checked><span data-en="Local date" data-pt="Data local">Local date</span></label>
+        <div class="environment-field"><label for="calendar-date" data-en="Date" data-pt="Data">Date</label><input id="calendar-date" type="date" min="1900-01-01" max="2099-12-31" required></div>
+        <div class="environment-field"><label for="season-mode" data-en="Season" data-pt="Estação">Season</label><select id="season-mode"><option value="auto" data-en="Automatic (astronomical)" data-pt="Automática (astronómica)">Automatic (astronomical)</option><option value="meteorological" data-en="Meteorological" data-pt="Meteorológica">Meteorological</option><option value="spring" data-en="Spring" data-pt="Primavera">Spring</option><option value="summer" data-en="Summer" data-pt="Verão">Summer</option><option value="autumn" data-en="Autumn" data-pt="Outono">Autumn</option><option value="winter" data-en="Winter" data-pt="Inverno">Winter</option></select></div>
+        <div class="environment-field"><label for="hemisphere-mode" data-en="Hemisphere" data-pt="Hemisfério">Hemisphere</label><select id="hemisphere-mode"><option value="auto" data-en="Automatic (north without location)" data-pt="Automático (norte sem localização)">Automatic (north without location)</option><option value="north" data-en="North" data-pt="Norte">North</option><option value="south" data-en="South" data-pt="Sul">South</option></select></div>
+        <div class="environment-field"><label for="calendar-region" data-en="Calendar" data-pt="Calendário">Calendar</label><select id="calendar-region"><option value="pt">Portugal</option><option value="general" data-en="General Roman (fixed Epiphany, Ascension Thursday)" data-pt="Romano geral (Epifania fixa, Ascensão à quinta)">General Roman (fixed Epiphany, Ascension Thursday)</option></select></div>
+        <label class="local-clock-toggle"><input id="calendar-liturgical" type="checkbox" checked><span data-en="Catholic liturgical decorations" data-pt="Decorações litúrgicas católicas">Catholic liturgical decorations</span></label>
+        <label class="local-clock-toggle"><input id="calendar-cultural" type="checkbox" checked><span data-en="Cultural decorations" data-pt="Decorações culturais">Cultural decorations</span></label>
+        <label class="local-clock-toggle"><input id="calendar-bells" type="checkbox"><span data-en="Festive bells (requires ambient sound)" data-pt="Sinos festivos (requer som ambiente)">Festive bells (requires ambient sound)</span></label>
+        <p id="calendar-status" class="solar-status" role="status"></p>
+        <p class="environment-note" data-en="Automatic seasons follow equinoxes and solstices when available; otherwise meteorological seasons apply. Lunar phase may be approximate. Selected liturgical celebrations, not a complete official calendar. Live weather remains current, not historical." data-pt="As estações automáticas seguem os equinócios e solstícios quando disponíveis; caso contrário, usam as estações meteorológicas. A fase lunar pode ser aproximada. Seleção de celebrações litúrgicas, não um calendário oficial completo. O tempo local continua a ser o atual, não histórico.">Automatic seasons follow equinoxes and solstices when available; otherwise meteorological seasons apply. Lunar phase may be approximate. Selected liturgical celebrations, not a complete official calendar. Live weather remains current, not historical.</p>
+        <a href="https://liturgia.pt/agenda/" target="_blank" rel="noopener noreferrer" data-en="Official Portuguese liturgical calendar" data-pt="Calendário litúrgico oficial português">Official Portuguese liturgical calendar</a>
+    </details>
+    <details class="environment-section calendar-settings eclipse-settings">
+        <summary data-en="Astronomical events" data-pt="Fenómenos astronómicos">Astronomical events</summary>
+        <div class="environment-field"><label for="eclipse-mode" data-en="Eclipses" data-pt="Eclipses">Eclipses</label><select id="eclipse-mode"><option value="auto" data-en="Automatic" data-pt="Automático">Automatic</option><option value="manual" data-en="Manual simulation" data-pt="Simulação manual">Manual simulation</option><option value="off" data-en="Off" data-pt="Desativado">Off</option></select></div>
+        <div id="eclipse-auto-fields">
+            <div class="environment-field"><label for="eclipse-location" data-en="Observer" data-pt="Observador">Observer</label><select id="eclipse-location"><option value="device" data-en="Location above (opt-in)" data-pt="Localização acima (opcional)">Location above (opt-in)</option><option value="manual" data-en="Manual coordinates" data-pt="Coordenadas manuais">Manual coordinates</option></select></div>
+            <div id="eclipse-coordinates" hidden><div class="environment-field"><label for="eclipse-lat" data-en="Latitude" data-pt="Latitude">Latitude</label><input id="eclipse-lat" autocomplete="off" type="number" min="-90" max="90" step="any" placeholder="38.72"></div><div class="environment-field"><label for="eclipse-lon" data-en="Longitude" data-pt="Longitude">Longitude</label><input id="eclipse-lon" autocomplete="off" type="number" min="-180" max="180" step="any" placeholder="-9.14"></div></div>
+            <p class="environment-note" data-en="Date and time use the selected time zone. Coordinates are used locally for astronomy; only an explicit zone lookup or live-weather selection sends coordinates to Open-Meteo." data-pt="A data e a hora usam o fuso selecionado. As coordenadas são usadas localmente para astronomia; apenas a consulta explícita do fuso ou a seleção de tempo local envia coordenadas ao Open-Meteo.">Date and time use the selected time zone. Coordinates are used locally for astronomy; only an explicit zone lookup or live-weather selection sends coordinates to Open-Meteo.</p>
+            <button type="button" id="eclipse-retry" data-en="Reload astronomy" data-pt="Recarregar astronomia">Reload astronomy</button>
+        </div>
+        <div id="eclipse-manual-fields" hidden>
+            <div class="environment-field"><label for="eclipse-type" data-en="Type" data-pt="Tipo">Type</label><select id="eclipse-type"><option value="solarTotal" data-en="Total solar" data-pt="Solar total">Total solar</option><option value="solarAnnular" data-en="Annular solar" data-pt="Solar anular">Annular solar</option><option value="solarPartial" data-en="Partial solar" data-pt="Solar parcial">Partial solar</option><option value="lunarTotal" data-en="Total lunar" data-pt="Lunar total">Total lunar</option><option value="lunarPartial" data-en="Partial lunar" data-pt="Lunar parcial">Partial lunar</option><option value="lunarPenumbral" data-en="Penumbral lunar" data-pt="Lunar penumbral">Penumbral lunar</option></select></div>
+            <div class="environment-field"><label for="eclipse-progress" data-en="Progress (50% = maximum)" data-pt="Progressão (50% = máximo)">Progress (50% = maximum)</label><input id="eclipse-progress" type="range" min="0" max="100" value="50"><output id="eclipse-progress-value" for="eclipse-progress">50%</output></div>
+            <p class="environment-note" data-en="Artistic preview, independent of actual date and location. Weather may hide the sky." data-pt="Simulação artística, independente da data e localização reais. A meteorologia pode ocultar o céu.">Artistic preview, independent of actual date and location. Weather may hide the sky.</p>
+        </div>
+        <p id="eclipse-status" class="solar-status" role="status"></p><p id="astro-position-status" class="solar-status"></p>
+        <label class="local-clock-toggle"><input id="sky-planets" type="checkbox" checked><span data-en="Bright planets" data-pt="Planetas brilhantes">Bright planets</span></label><p id="planet-status" class="environment-note"></p><label class="local-clock-toggle"><input id="sky-catalogue" type="checkbox" checked><span data-en="Named bright stars" data-pt="Estrelas brilhantes identificadas">Named bright stars</span></label>
+        <label class="local-clock-toggle"><input id="sky-asterisms" type="checkbox"><span data-en="Draw star patterns" data-pt="Desenhar asterismos">Draw star patterns</span></label>
+        <label class="local-clock-toggle"><input id="sky-galaxy" type="checkbox" checked><span data-en="Milky Way (artistic)" data-pt="Via Láctea (artística)">Milky Way (artistic)</span></label>
+        <p class="environment-note" data-en="Approximate Galactic plane; decorative glow fades in daylight, moonlight and cloudy weather. Requires coordinates and solar positions." data-pt="Plano galáctico aproximado; o brilho decorativo diminui com a luz solar, lunar e a nebulosidade. Requer coordenadas e posições solares.">Approximate Galactic plane; decorative glow fades in daylight, moonlight and cloudy weather. Requires coordinates and solar positions.</p>
+        <p id="stellar-status" class="environment-note"></p><p id="asterism-status" class="environment-note"></p><p id="season-event-status" class="environment-note"></p>
+        <p class="environment-note" data-en="The background stars are decorative. Named stars use approximate J2000 coordinates; the sky projection is artistic. Asterism status only indicates the geometric horizon." data-pt="As estrelas de fundo são decorativas. As estrelas identificadas usam coordenadas J2000 aproximadas; a projeção do céu é artística. O estado dos asterismos indica apenas o horizonte geométrico.">The background stars are decorative. Named stars use approximate J2000 coordinates; the sky projection is artistic. Asterism status only indicates the geometric horizon.</p>
+        <p class="environment-note" data-en="Astronomy Engine 2.1.19. Lunar shadow shape and scene lighting are artistic approximations." data-pt="Astronomy Engine 2.1.19. A forma da sombra lunar e a iluminação do cenário são aproximações artísticas.">Astronomy Engine 2.1.19. Lunar shadow shape and scene lighting are artistic approximations.</p>
+    </details>
+    <section class="environment-section" aria-labelledby="environment-weather-title">
+        <h3 id="environment-weather-title" data-en="Weather" data-pt="Meteorologia">Weather</h3>
+        <div class="environment-field">
+            <label for="weather-mode" data-en="Conditions" data-pt="Condições">Conditions</label>
+            <select id="weather-mode">
+    <option value="clear" data-en="Clear" data-pt="Limpo">Clear</option>
+    <option value="partly" data-en="Partly cloudy" data-pt="Parcialmente nublado">Partly cloudy</option>
+    <option value="cloudy" data-en="Overcast" data-pt="Nublado">Overcast</option>
+    <option value="rain" data-en="Rain" data-pt="Chuva">Rain</option>
+    <option value="storm" data-en="Thunderstorm" data-pt="Trovoada">Thunderstorm</option>
+    <option value="fog" data-en="Fog" data-pt="Nevoeiro">Fog</option>
+    <option value="snow" data-en="Snow" data-pt="Neve">Snow</option>
+    <option value="real" data-en="Local weather" data-pt="Tempo local">Local weather</option>
+</select>
+        </div>
+        <p class="environment-note" data-en="Local weather sends approximate coordinates to Open-Meteo only when selected and location is enabled." data-pt="O tempo local envia coordenadas aproximadas à Open-Meteo apenas quando selecionado e com a localização ativa.">Local weather sends approximate coordinates to Open-Meteo only when selected and location is enabled.</p>
+        <span id="weather-status" role="status" class="solar-status"></span>
+        <a id="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" hidden>Open-Meteo</a>
+    </section>
+    <section class="environment-section" aria-labelledby="environment-light-title">
+        <h3 id="environment-light-title" data-en="Light" data-pt="Iluminação">Light</h3>
+        <div class="environment-field">
+            <label for="light-mode" data-en="Appearance" data-pt="Ambiente visual">Appearance</label>
+            <select id="light-mode">
+        <option value="auto"
+            data-en="Automatic"
+            data-pt="Automático">Automatic</option>
+
+        <option value="day"
+            data-en="Prefer light"
+            data-pt="Preferir claro">Prefer light</option>
+
+        <option value="night"
+            data-en="Prefer dark"
+            data-pt="Preferir escuro">Prefer dark</option>
+    </select>
+        </div>
+        <div class="environment-field">
+            <label for="light-brightness" data-en="Intensity" data-pt="Intensidade">Intensity</label>
+            <select id="light-brightness">
+        <option value="soft"
+            data-en="Soft"
+            data-pt="Suave">Soft</option>
+
+        <option value="normal" selected
+            data-en="Normal"
+            data-pt="Normal">Normal</option>
+
+        <option value="bright"
+            data-en="Bright"
+            data-pt="Intensa">Bright</option>
+    </select>
+        </div>
+    </section>
+    <section class="environment-section" aria-labelledby="environment-graphics-title">
+        <h3 id="environment-graphics-title" data-en="Graphics" data-pt="Gráficos">Graphics</h3>
+        <div class="environment-field">
+            <label for="graphics-quality" data-en="Quality" data-pt="Qualidade">Quality</label>
+            <select id="graphics-quality">
+                <option value="auto" data-en="Automatic" data-pt="Automática">Automatic</option>
+                <option value="high" data-en="High" data-pt="Alta">High</option>
+                <option value="balanced" data-en="Balanced" data-pt="Equilibrada">Balanced</option>
+                <option value="low" data-en="Low" data-pt="Baixa">Low</option>
+            </select>
+        </div>
+        <p id="graphics-status" class="environment-note" role="status" aria-live="polite"></p>
+        <p class="environment-note" data-en="Automatic quality adjusts render resolution during sustained animation. Lower quality may improve fluidity without changing the controls." data-pt="A qualidade automática ajusta a resolução de renderização durante animações prolongadas. Uma qualidade inferior pode melhorar a fluidez sem alterar os controlos.">Automatic quality adjusts render resolution during sustained animation. Lower quality may improve fluidity without changing the controls.</p>
+    </section>
+    <section class="environment-section" aria-labelledby="environment-sound-title">
+        <h3 id="environment-sound-title" data-en="Sound" data-pt="Som">Sound</h3>
+        <div class="weather-audio-controls">
+    <button id="weather-audio-toggle" type="button" aria-pressed="true" data-en="Ambient sound" data-pt="Som ambiente">Ambient sound</button>
+    <div class="environment-volume">
+    <label for="weather-audio-volume" data-en="Volume" data-pt="Volume">Volume</label>
+    <input id="weather-audio-volume" type="range" min="0" max="100" value="15">
+    <output id="weather-audio-level" for="weather-audio-volume">15%</output>
+    </div>
+    <span id="weather-audio-status" role="status" class="solar-status"></span>
+</div>
+    </section>
+</aside>
+<div id="world-status" role="status" class="world-status"></div>
+<div id="viewport" class="viewport"></div>
+<nav id="landmarks" class="landmarks" aria-label="Explore chapters"></nav>
+<aside id="chapter-panel" class="chapter-panel" aria-labelledby="scene-title">
+    <div class="chapter-heading">
+        <div class="chapter-heading-copy"><p class="eyebrow" id="scene-number"></p><h2 id="scene-title" tabindex="-1"></h2></div>
+        <button id="chapter-collapse" type="button" aria-expanded="true" aria-controls="chapter-summary" aria-label="Collapse chapter summary" title="Collapse chapter summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+    </div>
+    <div id="chapter-summary"><p id="scene-description"></p><div id="scene-links" class="scene-links"></div></div>
+</aside>
+<aside id="detail-panel" class="detail-panel" hidden aria-labelledby="detail-title"><div class="detail-head"><h2 id="detail-title" tabindex="-1"></h2><button id="close-detail" type="button" data-en="Close" data-pt="Fechar">Close</button></div><div id="detail-content"></div></aside>
+</section>
+<section id="reading" class="reading" hidden aria-labelledby="reading-title"><div class="reading-toolbar"><button id="return-world" type="button" data-en="Return to the same 3D view" data-pt="Voltar à mesma vista 3D">Return to the same 3D view</button></div><h1 id="reading-title" data-en="The journey · reading view" data-pt="O percurso · versão de leitura">The journey · reading view</h1><div id="reading-chapters"></div></section>
+<section class="fallback" id="fallback"><h2 data-en="Explore the chapters without 3D" data-pt="Explorar os capítulos sem 3D">Explore the chapters without 3D</h2><nav aria-label="Chapters" data-aria-en="Chapters" data-aria-pt="Capítulos"><a href="../journey/#music" data-en="00 · Before Code" data-pt="00 · Antes do código">00 · Before Code</a><a href="../journey/#logic" data-en="01 · Logic" data-pt="01 · Lógica">01 · Logic</a><a href="../journey/#interfaces" data-en="02 · Interfaces" data-pt="02 · Interfaces">02 · Interfaces</a><a href="../journey/#interaction" data-en="03 · Interaction" data-pt="03 · Interação">03 · Interaction</a><a href="../journey/#backend" data-en="04 · Architecture" data-pt="04 · Arquitetura">04 · Architecture</a><a href="../journey/#opus" data-en="05 · OPUS" data-pt="05 · OPUS">05 · OPUS</a><a href="../journey/#next" data-en="06 · Next chapter" data-pt="06 · Próximo capítulo">06 · Next chapter</a></nav></section>
+</main>
+</body></html>

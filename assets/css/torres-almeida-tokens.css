@@ -1,0 +1,20 @@
+:root {
+  --ta-dark-bg: #14241e;
+  --ta-dark-panel: #20362c;
+  --ta-dark-raised: #2a4035;
+  --ta-dark-text: #edf3ea;
+  --ta-dark-muted: #c4d2c7;
+  --ta-dark-line: #536b5e;
+  --ta-dark-accent: #b8d7bf;
+  --ta-dark-on-accent: #14241e;
+  --ta-dark-gold: #d8bd83;
+  --ta-light-bg: #f4f6f1;
+  --ta-light-panel: #ffffff;
+  --ta-light-raised: #e6ebe1;
+  --ta-light-text: #1b2c23;
+  --ta-light-muted: #4d6055;
+  --ta-light-line: #879b8c;
+  --ta-light-accent: #285b46;
+  --ta-light-on-accent: #ffffff;
+  --ta-light-gold: #80652e;
+}

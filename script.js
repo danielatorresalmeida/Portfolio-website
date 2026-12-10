@@ -10,7 +10,6 @@ const LANGUAGE_KEY = "portfolio-language";
 const LANG_EN = "en-US";
 const LANG_PT = "pt-PT";
 const themeToggle = document.getElementById("theme-toggle");
-const themeIcon = document.getElementById("theme-icon");
 const langToggle = document.getElementById("lang-toggle");
 const navToggle = document.getElementById("nav-toggle");
 const mainNav = document.getElementById("main-nav");
@@ -19,12 +18,6 @@ const portfolioScriptUrl =
   document.currentScript?.src ||
   document.querySelector('script[src*="script.js"]')?.src ||
   window.location.href;
-
-const THEME_ICONS = {
-  // Keep this mapping explicit because legacy file names are inverted.
-  light: new URL("assets/dark.png", portfolioScriptUrl).href,
-  dark: new URL("assets/light.png", portfolioScriptUrl).href,
-};
 
 // Safe browser-storage read that will not crash in restricted contexts.
 function getStoredValue(key) {
@@ -57,7 +50,7 @@ const TRANSLATIONS = {
   "topbar.github": "GitHub",
   "hero.kicker": "Software Developer in training · Front-End / Full-Stack",
   "hero.title": "Daniela Torres Almeida",
-  "hero.lead": "I build web applications and APIs with PHP/Laravel, JavaScript, React/TypeScript and Java/Spring Boot, drawing on startup experience and completed CESAE projects.",
+  "hero.lead": "I build web applications and APIs with PHP/Laravel, JavaScript, React/TypeScript and Java/Spring Boot. My projects include a musical catalogue, task management and interactive 3D web interfaces, with automated testing and CI.",
   "hero.cta.work": "View Projects",
   "hero.highlights.0.title": "Recent project · OPUS",
   "hero.highlights.0.text": "Completed Laravel/MySQL classical music library with Open Opus API integration.",
@@ -69,9 +62,9 @@ const TRANSLATIONS = {
   "coreStack.note": "Core technologies are demonstrated in selected projects. Additional experience is listed separately; no arbitrary proficiency scores.",
   "coreStack.frontend.title": "Core · Front-End",
   "projects.heading": "Selected projects",
-  "projects.intro": "Recent Laravel and JavaScript projects, followed by four more examples of full-stack development, front-end quality and programming fundamentals.",
-  "projects.portfolio.status": "Published portfolio",
-  "projects.portfolio.demonstrates": "Semantic HTML, accessible interaction and frontend quality workflows.",
+  "projects.intro": "Explore recent Laravel and JavaScript projects alongside examples of full-stack development, responsive interfaces, teamwork and programming fundamentals.",
+  "projects.portfolio.status": "Published professional site · immersive redesign in local validation",
+  "projects.portfolio.demonstrates": "Modular JavaScript, accessible interaction, 3D rendering and regression testing.",
   "figma.heading": "UI/UX as a development complement",
   "figma.intro": "I use UI/UX thinking and Figma to support interface structure, responsive layouts and usability decisions. The selected projects above show how those decisions translate into code.",
   "about.heading": "About",
@@ -111,20 +104,19 @@ const TRANSLATIONS = {
   "coreStack.backend.title": "Core · Backend & data",
   "coreStack.engineering.title": "Core · Engineering foundations",
   "coreStack.additional.title": "Other tools & technologies",
-  "projects.devflow.status": "Phase 2 validated in PR #53 · merge pending",
+  "projects.devflow.status": "Academic release · active development · QA preview",
   "projects.devflow.objective": "Manage projects, tasks and team access in a full-stack web application.",
   "projects.devflow.contribution": "Implemented a React/TypeScript client, a Spring Boot REST API and PostgreSQL persistence, with automated backend/frontend validation.",
-  "projects.devflow.feature.0": "JWT authentication and project/task workflows",
-  "projects.devflow.feature.1": "System roles and project memberships",
-  "projects.devflow.feature.2": "Document resource authorization",
-  "projects.devflow.feature.3": "Automated tests, CI and reproducible local demo",
+  "projects.devflow.feature.0": "JWT authentication, project memberships, task workflows and time tracking in the academic baseline",
+  "projects.devflow.feature.1": "Development candidate: workspace dashboard, Kanban, planning calendar and documents",
+  "projects.devflow.feature.2": "Development candidate: English/Portuguese and light/dark themes",
+  "projects.devflow.feature.3": "Browser QA on 30 November 2026 (c004318): 297 backend tests, 86 frontend tests and 22 captured screens; later revisions require separate validation",
   "projects.devflow.demonstrates": "API design, persistence, authorization rules and regression testing.",
-  "projects.review": "Validated Phase 2 PR",
   "projects.portfolio.objective": "Present professional experience and technical work in an accessible web portfolio.",
-  "projects.portfolio.contribution": "Designed and implemented the responsive interface, bilingual content and browser interactions, with automated checks.",
-  "projects.portfolio.feature.0": "Responsive layouts and keyboard navigation",
-  "projects.portfolio.feature.1": "English/Portuguese and light/dark themes",
-  "projects.portfolio.feature.2": "Unit, accessibility, Selenium and visual checks",
+  "projects.portfolio.contribution": "Developing a modular browser portfolio with a responsive professional view, bilingual reading journey and an interactive Three.js scene. Used automated checks, browser debugging and dependency audits during integration.",
+  "projects.portfolio.feature.0": "Responsive professional website, keyboard navigation and a shared bilingual CV source",
+  "projects.portfolio.feature.1": "Local development: seven interactive spaces, camera controls, day/night and seasonal environment",
+  "projects.portfolio.feature.2": "Reading alternative, accessible controls and recovery when 3D cannot load",
   "projects.todo.status": "Source available",
   "projects.todo.objective": "Organise personal tasks with authentication and calendar integration.",
   "projects.todo.contribution": "Implemented React/TypeScript task flows with Firebase authentication, synchronisation and Google Calendar integration.",
@@ -144,7 +136,7 @@ const TRANSLATIONS = {
   "training.demonstrated.title": "Already demonstrated",
   "training.demonstrated.body": "PHP/Laravel, MySQL, JavaScript, React/TypeScript, Java/Spring Boot, REST APIs, Git and automated testing are evidenced by completed or documented projects.",
   "training.developing.title": "Currently developing",
-  "training.developing.body": "Continuing C#, UML, software testing and web development practice during CESAE training.",
+  "training.developing.body": "Practising C#, UML modelling, SQL Server (views, indexes, triggers and stored procedures), React with Vite, and software testing during CESAE training.",
   "training.expected.title": "Expected before internship",
   "training.expected.body": "Further QA and mobile development modules are scheduled before the curricular placement. These are planned learning outcomes, not completed training.",
   "training.additional": "IEFP · Conceção de Web sites (UFCD 7903), 25h, completed March 2026. UI/UX and Figma complement practical interface development.",
@@ -212,7 +204,24 @@ const TRANSLATIONS = {
   "projects.filter.source": "Code & case studies",
   "projects.filter.results": "{count} projects shown",
   "projects.more": "Technical details",
-  "coreStack.backend.item.10": "SQL"
+  "coreStack.backend.item.10": "SQL",
+  "projects.webclient.status": "Published academic group project · not the official CESAE website",
+  "projects.webclient.objective": "Build a responsive educational website as a group project.",
+  "projects.webclient.contribution": "Contributed to the Group 2 client-side web project at CESAE Digital, using shared Git branches and pull requests.",
+  "projects.webclient.feature.0": "Responsive pages for courses, partners and contacts",
+  "projects.webclient.feature.1": "Basic accessible labels and visible focus",
+  "projects.webclient.feature.2": "Course filters are demonstrative; reserved area does not authenticate users",
+  "projects.webclient.demonstrates": "Responsive layout, Bootstrap and collaborative version control.",
+  "projects.webclient.demoLabel": "Live site",
+  "portfolio.journey.nav": "Explore the portfolio",
+  "portfolio.journey.read": "Read the development journey",
+  "portfolio.journey.world": "Explore the 3D world",
+  "coreStack.additional.item.6": "Three.js / WebGL (portfolio prototype)",
+  "coreStack.additional.item.7": "Docker / AWS EC2 (staging practice)",
+  "coreStack.additional.item.8": "Bootstrap 5",
+  "coreStack.additional.item.9": "SQL Server / UML (in training)",
+  "projects.devflow.feature.4": "Development and staging practice: Docker Compose, AWS EC2, restricted demonstration routes, health monitoring and smoke/load checks; public availability not claimed",
+  "projects.portfolio.feature.3": "Local validation: 29 standalone test files and 61 Vitest tests passed, including Windows browser and visual checks; Linux CI and full GPU validation pending"
 },
   [LANG_PT]: {
   "nav.projects": "Projetos",
@@ -225,7 +234,7 @@ const TRANSLATIONS = {
   "topbar.github": "GitHub",
   "hero.kicker": "Software Developer em formação · Front-End / Full-Stack",
   "hero.title": "Daniela Torres Almeida",
-  "hero.lead": "Desenvolvo aplicações web e APIs com PHP/Laravel, JavaScript, React/TypeScript e Java/Spring Boot, com experiência numa startup e projetos concluídos no CESAE.",
+  "hero.lead": "Desenvolvo aplicações web e APIs com PHP/Laravel, JavaScript, React/TypeScript e Java/Spring Boot. Os meus projetos incluem um catálogo musical, gestão de tarefas e interfaces web 3D interativas, com testes automatizados e CI.",
   "hero.cta.work": "Ver projetos",
   "hero.highlights.0.title": "Projeto recente · OPUS",
   "hero.highlights.0.text": "Biblioteca de música erudita concluída em Laravel/MySQL com integração da API Open Opus.",
@@ -237,9 +246,9 @@ const TRANSLATIONS = {
   "coreStack.note": "As tecnologias principais são demonstradas nos projetos selecionados. A experiência adicional aparece separadamente, sem níveis arbitrários.",
   "coreStack.frontend.title": "Principais · Front-End",
   "projects.heading": "Projetos selecionados",
-  "projects.intro": "Projetos recentes em Laravel e JavaScript, seguidos de mais quatro exemplos de desenvolvimento Full-Stack, qualidade frontend e fundamentos de programação.",
-  "projects.portfolio.status": "Portfolio publicado",
-  "projects.portfolio.demonstrates": "HTML semântico, interação acessível e validação de qualidade frontend.",
+  "projects.intro": "Explora projetos recentes em Laravel e JavaScript, a par de exemplos de desenvolvimento Full-Stack, interfaces responsivas, trabalho em equipa e fundamentos de programação.",
+  "projects.portfolio.status": "Site profissional publicado · redesign imersivo em validação local",
+  "projects.portfolio.demonstrates": "JavaScript modular, interação acessível, renderização 3D e testes de regressão.",
   "figma.heading": "UI/UX como complemento ao desenvolvimento",
   "figma.intro": "Uso princípios de UI/UX e Figma para apoiar a estrutura das interfaces, layouts responsivos e decisões de usabilidade. Os projetos selecionados mostram como essas decisões se traduzem em código.",
   "about.heading": "Sobre mim",
@@ -279,20 +288,19 @@ const TRANSLATIONS = {
   "coreStack.backend.title": "Principais · Backend e dados",
   "coreStack.engineering.title": "Principais · Fundamentos de engenharia",
   "coreStack.additional.title": "Outras ferramentas e tecnologias",
-  "projects.devflow.status": "Fase 2 validada na PR #53 · merge pendente",
+  "projects.devflow.status": "Versão académica · desenvolvimento ativo · pré-visualização de QA",
   "projects.devflow.objective": "Gerir projetos, tarefas e acesso de equipas numa aplicação web Full-Stack.",
   "projects.devflow.contribution": "Implementei um cliente React/TypeScript, uma API REST Spring Boot e persistência PostgreSQL, com validação automatizada backend/frontend.",
-  "projects.devflow.feature.0": "Autenticação JWT e fluxos de projetos/tarefas",
-  "projects.devflow.feature.1": "Papéis globais e memberships de projeto",
-  "projects.devflow.feature.2": "Autorização de documentos por recurso",
-  "projects.devflow.feature.3": "Testes automatizados, CI e demo local reproduzível",
+  "projects.devflow.feature.0": "Autenticação JWT, membros de projetos, fluxos de tarefas e registo de tempo na versão académica",
+  "projects.devflow.feature.1": "Versão de desenvolvimento: painel do workspace, Kanban, calendário de planeamento e documentos",
+  "projects.devflow.feature.2": "Versão de desenvolvimento: português/inglês e temas claro/escuro",
+  "projects.devflow.feature.3": "QA de navegador de 30 de novembro de 2026 (c004318): 297 testes backend, 86 testes frontend e 22 ecrãs; revisões posteriores requerem validação própria",
   "projects.devflow.demonstrates": "Desenho de APIs, persistência, regras de autorização e testes de regressão.",
-  "projects.review": "PR da Fase 2 validada",
   "projects.portfolio.objective": "Apresentar experiência profissional e trabalho técnico num portfolio web acessível.",
-  "projects.portfolio.contribution": "Desenhei e implementei a interface responsiva, conteúdo bilingue e interações no browser, com verificações automatizadas.",
-  "projects.portfolio.feature.0": "Layouts responsivos e navegação por teclado",
-  "projects.portfolio.feature.1": "Inglês/Português e temas claro/escuro",
-  "projects.portfolio.feature.2": "Testes unitários, acessibilidade, Selenium e verificações visuais",
+  "projects.portfolio.contribution": "Desenvolvimento de um portefólio modular no navegador, com versão profissional responsiva, percurso de leitura bilingue e cenário interativo em Three.js. Utilização de testes automatizados, depuração no navegador e auditoria de dependências durante a integração.",
+  "projects.portfolio.feature.0": "Website profissional responsivo, navegação por teclado e fonte bilingue partilhada pelos CVs",
+  "projects.portfolio.feature.1": "Desenvolvimento local: sete espaços interativos, controlos de câmara, ciclo dia/noite e ambiente sazonal",
+  "projects.portfolio.feature.2": "Alternativa de leitura, controlos acessíveis e recuperação quando o 3D não carrega",
   "projects.todo.status": "Código disponível",
   "projects.todo.objective": "Organizar tarefas pessoais com autenticação e integração de calendário.",
   "projects.todo.contribution": "Implementei fluxos de tarefas em React/TypeScript com autenticação Firebase, sincronização e integração Google Calendar.",
@@ -312,7 +320,7 @@ const TRANSLATIONS = {
   "training.demonstrated.title": "Já demonstrado",
   "training.demonstrated.body": "PHP/Laravel, MySQL, JavaScript, React/TypeScript, Java/Spring Boot, APIs REST, Git e testes automatizados têm evidência em projetos concluídos ou documentados.",
   "training.developing.title": "Em desenvolvimento",
-  "training.developing.body": "A continuar a praticar C#, UML, testes de software e desenvolvimento web no CESAE.",
+  "training.developing.body": "A praticar C#, modelação UML, SQL Server (views, índices, triggers e stored procedures), React com Vite e testes de software no CESAE.",
   "training.expected.title": "Previsto antes do estágio",
   "training.expected.body": "Estão previstos módulos adicionais de QA e desenvolvimento mobile antes do estágio curricular. São aprendizagens previstas, não formação concluída.",
   "training.additional": "IEFP · Conceção de Web sites (UFCD 7903), 25h, concluída em março de 2026. UI/UX e Figma complementam o desenvolvimento prático de interfaces.",
@@ -380,11 +388,28 @@ const TRANSLATIONS = {
   "projects.filter.source": "Código e estudos de caso",
   "projects.filter.results": "A mostrar {count} projetos",
   "projects.more": "Detalhes técnicos",
-  "coreStack.backend.item.10": "SQL"
+  "coreStack.backend.item.10": "SQL",
+  "projects.webclient.status": "Projeto académico de grupo publicado · não é o site oficial do CESAE",
+  "projects.webclient.objective": "Construir um website educativo responsivo em grupo.",
+  "projects.webclient.contribution": "Contribuí para o projeto Web Client-Side do Grupo 2 no CESAE Digital, utilizando branches e pull requests partilhados.",
+  "projects.webclient.feature.0": "Páginas responsivas de cursos, parceiros e contactos",
+  "projects.webclient.feature.1": "Rótulos acessíveis básicos e foco visível",
+  "projects.webclient.feature.2": "Os filtros de cursos são demonstrativos; a área reservada não autentica utilizadores",
+  "projects.webclient.demonstrates": "Layout responsivo, Bootstrap e controlo de versões colaborativo.",
+  "projects.webclient.demoLabel": "Ver website",
+  "portfolio.journey.nav": "Explorar o portefólio",
+  "portfolio.journey.read": "Ler o percurso de desenvolvimento",
+  "portfolio.journey.world": "Explorar o mundo 3D",
+  "coreStack.additional.item.6": "Three.js / WebGL (protótipo do portefólio)",
+  "coreStack.additional.item.7": "Docker / AWS EC2 (prática em staging)",
+  "coreStack.additional.item.8": "Bootstrap 5",
+  "coreStack.additional.item.9": "SQL Server / UML (em formação)",
+  "projects.devflow.feature.4": "Prática de desenvolvimento e staging: Docker Compose, AWS EC2, rotas de demonstração restritas, monitorização e testes de funcionamento/carga; sem alegar disponibilidade pública",
+  "projects.portfolio.feature.3": "Validação local: 29 ficheiros de testes autónomos e 61 testes Vitest aprovados, incluindo testes de navegador e visuais em Windows; CI Linux e validação completa da GPU pendentes"
 }
 };
 
-let currentLanguage = getStoredValue(LANGUAGE_KEY);
+let currentLanguage = window.TAPreferences.readLanguage();
 if (currentLanguage !== LANG_EN && currentLanguage !== LANG_PT) {
   currentLanguage = LANG_EN;
 }
@@ -428,47 +453,8 @@ function applyOrphanControl() {
   });
 }
 
-// Keep the theme toggle label aligned with the current theme state.
-function setThemeToggleAria(theme) {
-  if (!themeToggle) return;
-  themeToggle.setAttribute("aria-label", theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark"));
-}
-
-// Normalize unknown values to a valid theme.
-function normalizeTheme(value) {
-  return value === "light" ? "light" : "dark";
-}
-
-// Swap the theme icon file for light/dark mode.
-function setThemeIcon(theme) {
-  if (!themeIcon) return;
-  themeIcon.src = theme === "dark" ? THEME_ICONS.dark : THEME_ICONS.light;
-}
-
-// Apply theme to the page and sync all toggle states.
-function applyTheme(mode) {
-  const theme = normalizeTheme(mode);
-  document.documentElement.setAttribute("data-theme", theme);
-  setStoredValue(THEME_KEY, theme);
-
-  if (themeToggle) {
-    themeToggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
-    setThemeToggleAria(theme);
-    themeToggle.classList.toggle("is-dark", theme === "dark");
-    themeToggle.classList.toggle("is-light", theme === "light");
-  }
-  setThemeIcon(theme);
-}
-
-const saved = getStoredValue(THEME_KEY);
-const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-const initialTheme = saved === "light" || saved === "dark" ? saved : prefersLight ? "light" : "dark";
-applyTheme(initialTheme);
-
-themeToggle?.addEventListener("click", () => {
-  const current = document.documentElement.getAttribute("data-theme") || "dark";
-  const next = current === "light" ? "dark" : "light";
-  applyTheme(next);
+const themeController = window.TAPreferences.connectTheme({
+    button: themeToggle
 });
 
 // Keep fixed topbar from overlapping content.
@@ -595,7 +581,6 @@ function applyI18nAttribute(attributeName, applyValue) {
 // Apply all localized labels and content for the selected language.
 function applyTranslations(language) {
   currentLanguage = language === LANG_PT ? LANG_PT : LANG_EN;
-  setStoredValue(LANGUAGE_KEY, currentLanguage);
   document.documentElement.lang = currentLanguage === LANG_PT ? "pt-PT" : "en";
 
   applyI18nAttribute("data-i18n", (el, value) => {
@@ -618,8 +603,10 @@ function applyTranslations(language) {
   }
 
   if (langToggle) {
-    langToggle.textContent = currentLanguage === LANG_PT ? "EN" : "PT-PT";
-    langToggle.setAttribute("aria-label", t("lang.next.aria"));
+    window.TAPreferences.renderLanguageButton(
+    langToggle,
+    currentLanguage
+);
   }
 
   if (navToggle) {
@@ -632,7 +619,7 @@ function applyTranslations(language) {
     toTop.setAttribute("aria-label", t("toTop.aria"));
   }
 
-  setThemeToggleAria(document.documentElement.getAttribute("data-theme") || "dark");
+  themeController.refresh(document.documentElement.getAttribute("data-theme") || "dark");
   applyOrphanControl();
   updateProjectFilterResults();
 }
@@ -665,11 +652,19 @@ projectFilterButtons.forEach((button) => button.addEventListener("click", () => 
 selectProjectFilter("all");
 document.querySelector("#projects .project-explorer")?.removeAttribute("hidden");
 
-langToggle?.addEventListener("click", () => {
-  applyTranslations(currentLanguage === LANG_PT ? LANG_EN : LANG_PT);
-});
-
+// Restore the saved language on initial page load.
 applyTranslations(currentLanguage);
+
+langToggle?.addEventListener("click", () => {
+    const nextLanguage =
+        currentLanguage === LANG_PT
+            ? LANG_EN
+            : LANG_PT;
+
+    window.TAPreferences.writeLanguage(nextLanguage);
+
+    applyTranslations(nextLanguage);
+});
 
 // === Clickable project cards (mouse only on non-interactive regions) ===
 document.querySelectorAll(".card[data-href], .card-link[data-href]").forEach((wrapper) => {

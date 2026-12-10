@@ -18,8 +18,8 @@ export const variants = {
     skillPrefixes: { engineering: ['OOP'] },
     skillOrder: { frontend: [2, 3, 4, 1, 0, 5, 6], engineering: [1, 2, 3, 4, 0] },
     projectDescriptions: { devflow: {
-      en: 'Full-stack project-management application with a Java 21/Spring Boot REST API, React/TypeScript frontend, PostgreSQL, JWT authentication, automated backend/frontend tests and CI. System roles and document authorization validated in PR #53; merge pending.',
-      'pt-PT': 'Aplicação Full-Stack de gestão de projetos com API REST Java 21/Spring Boot, frontend React/TypeScript, PostgreSQL, autenticação JWT, testes automatizados backend/frontend e CI. Papéis globais e autorização de documentos validados na PR #53; merge pendente.'
+      en: 'Full-stack project management with a Java 21/Spring Boot REST API, React/TypeScript, PostgreSQL, JWT, automated tests and CI. Later development adds Kanban, planning calendar, documents and role-based workflows. Docker/EC2 staging practice; not a public release.',
+      'pt-PT': 'Gestão Full-Stack de projetos com API REST Java 21/Spring Boot, React/TypeScript, PostgreSQL, JWT, testes automatizados e CI. O desenvolvimento posterior acrescenta Kanban, calendário, documentos e fluxos com permissões. Prática de staging com Docker/EC2; sem versão pública.'
     } }
   },
   master: { company: null, emphasis: 'Front-End & Full-Stack Web Development', projects: ['opus', 'devflow', 'tasks', 'portfolio'], skills: ['frontend', 'backend', 'engineering', 'additional'], experienceBullets: [0, 1, 2] },

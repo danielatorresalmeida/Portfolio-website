@@ -1,0 +1,104 @@
+/* Torres Almeida Digital — Shared preference controls */
+
+:root {
+    --preference-bg: var(--ta-light-panel, #ffffff);
+    --preference-text: var(--ta-light-text, #1b2c23);
+    --preference-border: var(--ta-light-line, #879b8c);
+    --preference-hover: var(--ta-light-raised, #e6ebe1);
+    --preference-focus: var(--ta-light-accent, #285b46);
+}
+
+:root[data-theme="dark"],
+:root[data-entry-theme="dark"] {
+    --preference-bg: var(--ta-dark-panel, #20362c);
+    --preference-text: var(--ta-dark-text, #edf3ea);
+    --preference-border: var(--ta-dark-line, #536b5e);
+    --preference-hover: var(--ta-dark-raised, #2a4035);
+    --preference-focus: var(--ta-dark-accent, #b8d7bf);
+}
+
+@media screen {
+
+    html body button.preference-control:not([hidden]) {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+
+        box-sizing: border-box;
+
+        width: 44px !important;
+        min-width: 44px !important;
+        max-width: 44px !important;
+
+        height: 44px !important;
+        min-height: 44px !important;
+
+        flex: 0 0 44px;
+        padding: 0 !important;
+        margin: 0;
+
+        background: var(--preference-bg) !important;
+        color: var(--preference-text) !important;
+
+        border: 1px solid var(--preference-border) !important;
+        border-radius: 8px;
+
+        box-shadow: none !important;
+        transform: none;
+
+        cursor: pointer;
+
+        transition:
+            background-color 150ms ease,
+            border-color 150ms ease;
+    }
+
+    html body button.preference-control:not([hidden]):hover {
+        background: var(--preference-hover) !important;
+        border-color: var(--preference-focus) !important;
+        color: var(--preference-text) !important;
+        box-shadow: none !important;
+        transform: none;
+    }
+
+    button.preference-control:focus-visible {
+        outline: 2px solid var(--preference-focus);
+        outline-offset: 3px;
+    }
+
+    button.preference-theme svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        pointer-events: none;
+    }
+
+    button.preference-language {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1;
+    }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+    html body button.preference-control:not([hidden]) {
+        transition: none;
+    }
+}
+
+@media screen and (forced-colors: active) {
+    html body button.preference-control:not([hidden]) {
+        border-color: ButtonText !important;
+    }
+
+    button.preference-control:focus-visible {
+        outline-color: Highlight;
+    }
+}
+
+@media print {
+    button.preference-control {
+        display: none !important;
+    }
+}

@@ -1,0 +1,19 @@
+/* Shared gallery layout for the reading route; uses inherited theme tokens. */
+.shared-project-gallery{min-width:0;max-width:100%;margin:1rem 0;overflow-wrap:anywhere;}
+.shared-project-gallery figure{margin:.75rem 0;padding:.6rem;border:1px solid var(--line,#718378);border-radius:12px;}
+.shared-project-gallery figure img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:8px;}
+.shared-project-gallery figure img[hidden]{display:none;}
+.shared-project-gallery figcaption{font-weight:600;margin:.55rem 0 .25rem;}
+.shared-project-gallery a{display:inline-block;margin:.25rem .4rem .25rem 0;}
+.shared-project-gallery .shared-gallery-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.45rem;align-items:center;text-align:center;}
+.shared-project-gallery .shared-gallery-controls select{grid-column:1/-1;width:100%;min-width:0;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;padding:.45rem;}
+.shared-project-gallery .shared-gallery-controls button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;}
+.shared-project-gallery .shared-gallery-controls :focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+
+/* Shared evidence disclosure in the standalone reading route. */
+.project-technical-notes{min-width:0;margin:1rem 0;padding:.6rem .85rem;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;}
+.project-technical-notes summary{cursor:pointer;min-height:44px;padding:.6rem 0;display:list-item;font-weight:650;color:var(--accent);}
+.project-technical-notes summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
+.project-technical-notes h4{margin:.75rem 0 .35rem;font-size:.95rem;}
+.project-technical-notes ul{margin:.25rem 0 .75rem;padding-inline-start:1.2rem;}
+.project-technical-notes li{margin:.35rem 0;}

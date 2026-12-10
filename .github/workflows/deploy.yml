@@ -35,19 +35,19 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 24
 
-      - name: Inject version into all HTML files
+      - name: Build verified public artifact
         run: |
           VERSION="${DEPLOY_SHA::8}"
           echo "Using version: $VERSION"
-          node scripts/sync-home-route.mjs
-          node scripts/inject-asset-version.mjs --version "$VERSION" --root "."
+          node scripts/build/sync-home-route.mjs
+          node scripts/deployment/build-public.mjs --version "$VERSION" --output "$RUNNER_TEMP/portfolio-public"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./
+          path: ${{ runner.temp }}/portfolio-public
 
       - name: Deploy to GitHub Pages
         id: deployment
