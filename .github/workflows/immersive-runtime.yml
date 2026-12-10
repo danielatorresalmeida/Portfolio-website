@@ -1,0 +1,66 @@
+name: Immersive Browser Runtime
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'immersive/**'
+      - 'resume/data/**'
+      - 'assets/css/torres-almeida-tokens.css'
+      - 'scripts/deployment/**'
+      - 'tests/e2e/immersive-runtime.selenium.mjs'
+      - '.github/workflows/immersive-runtime.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'immersive/**'
+      - 'resume/data/**'
+      - 'assets/css/torres-almeida-tokens.css'
+      - 'scripts/deployment/**'
+      - 'tests/e2e/immersive-runtime.selenium.mjs'
+      - '.github/workflows/immersive-runtime.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  software-webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: '159'
+          install-chromedriver: true
+      - name: Verify browser and driver versions
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BIN: ${{ steps.chrome.outputs.chromedriver-path }}
+        run: |
+          set -euo pipefail
+          browser=$("$CHROME_BIN" --version)
+          driver=$("$CHROMEDRIVER_BIN" --version)
+          echo "$browser"
+          echo "$driver"
+          [[ "$browser" =~ 159\. ]] && [[ "$driver" =~ 159\. ]]
+      - name: Run real browser software WebGL validation
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BIN: ${{ steps.chrome.outputs.chromedriver-path }}
+          IMMERSIVE_RENDERER: software
+        run: node tests/e2e/immersive-runtime.selenium.mjs
+      - name: Upload runtime screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: immersive-runtime-${{ github.run_id }}
+          path: tests/visual/artifacts/immersive-runtime
+          if-no-files-found: ignore

@@ -19,3 +19,7 @@ The reading journey provides seven bilingual static chapters even without JavaSc
 ## Production release verification
 
 After GitHub Pages deployment, the workflow verifies the canonical public routes and selected assets by status, MIME type and SHA-256 against the exact generated artifact. Versioned HTML and CSS imports keep the shared design tokens in sync with the deployed release. The audit checks historical blocked document URLs and CV build paths using HEAD only; it never downloads private document bodies. A failed audit marks the deployment workflow as failed for review; it does not automatically roll back an already-published release. This check covers the selected public and blocked paths, not third-party caches or historical Git references.
+
+## Immersive browser runtime
+
+The separate Immersive Browser Runtime workflow uses Chrome with SwiftShader to exercise actual WebGL2 draws against the generated public artifact, the pinned CDN runtime, astronomy, landmark navigation, environment controls, reading mode and context-loss recovery. It captures screenshots for review and does not opt into geolocation or request real weather. Run locally with `node tests/e2e/immersive-runtime.selenium.mjs`; on a workstation use the environment variable `IMMERSIVE_RENDERER=hardware` to avoid forcing software rendering and open a visible browser. This does not certify physical GPU frame rate, audible sound, or real mobile hardware performance. The software runtime workflow is separate from the existing Pages deployment gate.
