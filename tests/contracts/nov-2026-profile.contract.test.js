@@ -21,6 +21,16 @@ describe('November 2026 professional profile update', () => {
     expect(profile.skills.additional.items.some(x => localize(x,'en') === 'C# (in training)')).toBe(true);
   });
 
+  it('describes the published immersive experience without claiming physical GPU certification', () => {
+    const p = profile.projects.portfolio;
+    expect(p.status.en).toContain('interactive 3D journey');
+    expect(p.short.en).toContain('published interactive Three.js/WebGL experience');
+    expect(p.features.some(f => f.en.includes('physical GPU performance testing remains pending'))).toBe(true);
+    for (const file of ['index.html','home/index.html','script.js','resume-site-only/index.html']) {
+      expect(read(file), file).not.toMatch(/immersive release pending|immersive redesign in local validation|Linux CI and full GPU validation pending|publicação imersiva pendente|redesign imersivo em validação local/);
+    }
+  });
+
   it('keeps shared CV variants consistent with the source of truth', () => {
     for(const [id,variant] of Object.entries(variants)) {
       expect(variant.projects).toContain('opus');
