@@ -2039,3 +2039,32 @@ html body.portfolio-page:has(#skills.core-stack) #skills .core-stack-card {
     grid-template-columns: minmax(0,1fr);
   }
 }
+
+/* Portfolio editorial typography: align the public home routes with the CV,
+ * Journey and immersive entry. Keep functional labels in the UI sans-serif. */
+@media screen {
+  body.portfolio-page:has(#skills.core-stack) {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  body.portfolio-page:has(#skills.core-stack) :is(.hero h1, .section h2, .core-stack h2, #about .technical-skills > h3) {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    letter-spacing: -.025em;
+    line-height: 1.15;
+  }
+
+  body.portfolio-page:has(#skills.core-stack) .hero h1 {
+    letter-spacing: -.035em;
+    overflow-wrap: break-word;
+  }
+
+  body.portfolio-page:has(#skills.core-stack) .brand {
+    font-weight: 650;
+    letter-spacing: -.01em;
+  }
+
+  body.portfolio-page:has(#skills.core-stack) .hero .kicker {
+    font-weight: 700 !important;
+  }
+}
