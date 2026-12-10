@@ -52,3 +52,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published release and privacy
+        run: node scripts/deployment/verify-production.mjs "$RUNNER_TEMP/portfolio-public" "${DEPLOY_SHA::8}"
