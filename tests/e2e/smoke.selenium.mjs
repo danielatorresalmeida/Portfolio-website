@@ -29,6 +29,43 @@ async function ensureEnglish(driver) {
   await waitFor(driver, async () => (await html.getAttribute("lang")) === "en");
 }
 
+async function checkEditorialTypography(driver, baseUrl) {
+  for (const route of ["/", "/home/"]) {
+    for (const width of [1366, 540]) {
+      await driver.manage().window().setRect({ width, height: 900 });
+      await driver.get(baseUrl + route);
+      await ensureEnglish(driver);
+      for (const lang of ["en", "pt-PT"]) {
+        const html = await driver.findElement(By.css("html"));
+        if ((await html.getAttribute("lang")) !== lang) {
+          await driver.findElement(By.id("lang-toggle")).click();
+          await waitFor(driver, async () => (await html.getAttribute("lang")) === lang);
+        }
+        for (const theme of ["dark", "light"]) {
+          if ((await html.getAttribute("data-theme")) !== theme) {
+            await driver.findElement(By.id("theme-toggle")).click();
+            await waitFor(driver, async () => (await html.getAttribute("data-theme")) === theme);
+          }
+          const result = await driver.executeScript(`
+            const headings = [...document.querySelectorAll(".hero h1, .section h2")];
+            return {
+              count: headings.length,
+              serif: headings.every(el => getComputedStyle(el).fontFamily.startsWith("Georgia")),
+              fits: headings.every(el => el.scrollWidth <= el.clientWidth + 2),
+              body: getComputedStyle(document.body).fontFamily
+            };
+          `);
+          const label = route + " " + width + " " + lang + " " + theme;
+          assert.ok(result.count > 1 && result.serif, label + ": editorial headings");
+          assert.ok(result.fits, label + ": headings fit their containers");
+          assert.match(result.body, /system-ui/, label + ": readable UI font");
+        }
+      }
+    }
+  }
+  console.log("Editorial typography passed on both routes, languages, themes and viewport sizes.");
+}
+
 async function run() {
   if (!shouldRunBrowserChecks()) {
     console.log("Skipping Selenium smoke tests. Set RUN_BROWSER_TESTS=true to run locally.");
@@ -99,6 +136,8 @@ async function run() {
       const classes = (await status.getAttribute("class")) || "";
       return classes.includes("error");
     });
+
+    await checkEditorialTypography(driver, server.baseUrl);
   } finally {
     if (driver) await driver.quit();
     await server.close();
