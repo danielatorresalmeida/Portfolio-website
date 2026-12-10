@@ -63,7 +63,7 @@ const TRANSLATIONS = {
   "coreStack.frontend.title": "Core · Front-End",
   "projects.heading": "Selected projects",
   "projects.intro": "Explore recent Laravel and JavaScript projects alongside examples of full-stack development, responsive interfaces, teamwork and programming fundamentals.",
-  "projects.portfolio.status": "Published professional site · immersive redesign in local validation",
+  "projects.portfolio.status": "Published professional site · interactive 3D journey",
   "projects.portfolio.demonstrates": "Modular JavaScript, accessible interaction, 3D rendering and regression testing.",
   "figma.heading": "UI/UX as a development complement",
   "figma.intro": "I use UI/UX thinking and Figma to support interface structure, responsive layouts and usability decisions. The selected projects above show how those decisions translate into code.",
@@ -115,7 +115,7 @@ const TRANSLATIONS = {
   "projects.portfolio.objective": "Present professional experience and technical work in an accessible web portfolio.",
   "projects.portfolio.contribution": "Developing a modular browser portfolio with a responsive professional view, bilingual reading journey and an interactive Three.js scene. Used automated checks, browser debugging and dependency audits during integration.",
   "projects.portfolio.feature.0": "Responsive professional website, keyboard navigation and a shared bilingual CV source",
-  "projects.portfolio.feature.1": "Local development: seven interactive spaces, camera controls, day/night and seasonal environment",
+  "projects.portfolio.feature.1": "Seven interactive spaces, camera controls, day/night and seasonal environment",
   "projects.portfolio.feature.2": "Reading alternative, accessible controls and recovery when 3D cannot load",
   "projects.todo.status": "Source available",
   "projects.todo.objective": "Organise personal tasks with authentication and calendar integration.",
@@ -221,7 +221,7 @@ const TRANSLATIONS = {
   "coreStack.additional.item.8": "Bootstrap 5",
   "coreStack.additional.item.9": "SQL Server / UML (in training)",
   "projects.devflow.feature.4": "Development and staging practice: Docker Compose, AWS EC2, restricted demonstration routes, health monitoring and smoke/load checks; public availability not claimed",
-  "projects.portfolio.feature.3": "Local validation: 29 standalone test files and 61 Vitest tests passed, including Windows browser and visual checks; Linux CI and full GPU validation pending"
+  "projects.portfolio.feature.3": "Automated Windows and Linux browser checks and real software-rendered WebGL2 validation; physical GPU performance testing remains pending"
 },
   [LANG_PT]: {
   "nav.projects": "Projetos",
@@ -247,7 +247,7 @@ const TRANSLATIONS = {
   "coreStack.frontend.title": "Principais · Front-End",
   "projects.heading": "Projetos selecionados",
   "projects.intro": "Explora projetos recentes em Laravel e JavaScript, a par de exemplos de desenvolvimento Full-Stack, interfaces responsivas, trabalho em equipa e fundamentos de programação.",
-  "projects.portfolio.status": "Site profissional publicado · redesign imersivo em validação local",
+  "projects.portfolio.status": "Site profissional publicado · percurso 3D interativo",
   "projects.portfolio.demonstrates": "JavaScript modular, interação acessível, renderização 3D e testes de regressão.",
   "figma.heading": "UI/UX como complemento ao desenvolvimento",
   "figma.intro": "Uso princípios de UI/UX e Figma para apoiar a estrutura das interfaces, layouts responsivos e decisões de usabilidade. Os projetos selecionados mostram como essas decisões se traduzem em código.",
@@ -299,7 +299,7 @@ const TRANSLATIONS = {
   "projects.portfolio.objective": "Apresentar experiência profissional e trabalho técnico num portfolio web acessível.",
   "projects.portfolio.contribution": "Desenvolvimento de um portefólio modular no navegador, com versão profissional responsiva, percurso de leitura bilingue e cenário interativo em Three.js. Utilização de testes automatizados, depuração no navegador e auditoria de dependências durante a integração.",
   "projects.portfolio.feature.0": "Website profissional responsivo, navegação por teclado e fonte bilingue partilhada pelos CVs",
-  "projects.portfolio.feature.1": "Desenvolvimento local: sete espaços interativos, controlos de câmara, ciclo dia/noite e ambiente sazonal",
+  "projects.portfolio.feature.1": "Sete espaços interativos, controlos de câmara, ciclo dia/noite e ambiente sazonal",
   "projects.portfolio.feature.2": "Alternativa de leitura, controlos acessíveis e recuperação quando o 3D não carrega",
   "projects.todo.status": "Código disponível",
   "projects.todo.objective": "Organizar tarefas pessoais com autenticação e integração de calendário.",
@@ -405,7 +405,7 @@ const TRANSLATIONS = {
   "coreStack.additional.item.8": "Bootstrap 5",
   "coreStack.additional.item.9": "SQL Server / UML (em formação)",
   "projects.devflow.feature.4": "Prática de desenvolvimento e staging: Docker Compose, AWS EC2, rotas de demonstração restritas, monitorização e testes de funcionamento/carga; sem alegar disponibilidade pública",
-  "projects.portfolio.feature.3": "Validação local: 29 ficheiros de testes autónomos e 61 testes Vitest aprovados, incluindo testes de navegador e visuais em Windows; CI Linux e validação completa da GPU pendentes"
+  "projects.portfolio.feature.3": "Testes automatizados em navegadores Windows e Linux e validação WebGL2 real por software; falta avaliar o desempenho da GPU física"
 }
 };
 
