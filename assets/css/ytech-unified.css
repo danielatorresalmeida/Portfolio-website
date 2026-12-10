@@ -1,4 +1,4 @@
-@import url("./torres-almeida-tokens.css");
+@import url("./torres-almeida-tokens.css?v=__ASSET_VERSION__");
 /*
  * Shared visual system for Daniela's portfolio and CV routes.
  * Loaded after each route's original stylesheet so content and behaviour remain route-specific.

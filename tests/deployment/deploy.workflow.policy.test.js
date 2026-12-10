@@ -49,6 +49,15 @@ describe("deploy workflow policy", () => {
     expect(checkoutStep?.with?.ref).toBe("${{ github.event.workflow_run.head_sha }}");
   });
 
+  it("verifies the exact public artifact after Pages deployment", () => {
+    const steps = DEPLOY_WORKFLOW_CONFIG.jobs.deploy.steps;
+    const deploy = steps.findIndex(step => step.uses === "actions/deploy-pages@v4");
+    const verify = steps.findIndex(step => step.name === "Verify published release and privacy");
+    expect(deploy).toBeGreaterThanOrEqual(0);
+    expect(verify).toBeGreaterThan(deploy);
+    expect(steps[verify].run).toContain('verify-production.mjs "$RUNNER_TEMP/portfolio-public" "${DEPLOY_SHA::8}"');
+  });
+
   it("simulates deploy gate decisions from workflow events", () => {
     expect(
       canDeployForEvent(DEPLOY_WORKFLOW_CONFIG, {
