@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { profile as expectedProfile, localize as expectedLocalize } from '../../resume/data/public-projects.mjs';
+import { verifyProduction } from '../../scripts/deployment/verify-production.mjs';
 import { startPublicPreview } from '../../scripts/deployment/preview-public.mjs';
 const files=JSON.parse(fs.readFileSync(new URL('../../scripts/deployment/public-files.json',import.meta.url),'utf8')).files;
 const legacy=JSON.parse(fs.readFileSync(new URL('../../scripts/deployment/legacy-images.json',import.meta.url),'utf8')).groups;
@@ -47,5 +48,17 @@ test('public artifact HTTP delivery, privacy and legacy compatibility', async()=
     const post=await fetch(preview.baseUrl+'/',{method:'POST'});assert.equal(post.status,405);
     const module=await fetch(preview.baseUrl+'/immersive/world.mjs',{method:'HEAD'});assert.match(module.headers.get('content-type'),/text\/javascript/);
     console.log(`${Object.keys(files).length} allowlisted URLs, ${legacy.flatMap(g=>g.originals).length} historical image hashes, private paths, MIME types and route redirects checked.`);
+  }finally{await preview.close();}
+});
+
+
+test('the same production audit works against a real static artifact hosted at the root', async()=>{
+  const version='1234abcd';
+  const preview=await startPublicPreview({version});
+  try {
+    const report=await verifyProduction({artifactRoot:preview.artifactRoot,version,baseUrl:preview.baseUrl});
+    assert.equal(report.ok,true,JSON.stringify(report.results.filter(r=>!r.ok)));
+    assert.equal(report.results.length,19);
+    console.log('Portable root-hosting audit: 10 public byte/MIME checks and 9 blocked HEAD checks passed.');
   }finally{await preview.close();}
 });
