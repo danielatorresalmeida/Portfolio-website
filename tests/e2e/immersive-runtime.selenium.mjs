@@ -88,14 +88,15 @@ async function run(){
           document.querySelector('#scene-title').textContent.trim().length>0;
       `,i),'Chapter selection failed: '+chapters[i],30000);
     }
+    console.log('All seven landmark selections passed.');
     await click(driver,'#environment-toggle');
     await wait(driver,()=>driver.findElement(By.id('environment-panel')).isDisplayed(),'Environment drawer did not open',15000);
-    await driver.executeScript(`
-      const select=document.querySelector('#eclipse-mode');
-      select.value='manual';select.dispatchEvent(new Event('change',{bubbles:true}));
-    `);
-    assert.equal(await driver.findElement(By.id('eclipse-manual-fields')).isDisplayed(),true);
+    // Eclipse controls are inside a collapsed native details element.
+    await click(driver,'.eclipse-settings > summary');
+    await click(driver,'#eclipse-mode option[value="manual"]');
+    await wait(driver,()=>driver.findElement(By.id('eclipse-manual-fields')).isDisplayed(),'Manual eclipse controls did not become visible',15000);
     assert.ok((await driver.findElement(By.id('eclipse-status')).getText()).trim().length>0);
+    console.log('Environment drawer and manual eclipse controls passed.');
     await click(driver,'#environment-close');
     await click(driver,'#reading-toggle');
     await wait(driver,()=>driver.findElement(By.id('reading')).isDisplayed(),'Reading view did not open',20000);
@@ -124,6 +125,9 @@ async function run(){
     await wait(driver,async()=>await driver.executeScript("return !document.querySelector('#entry').hidden && !document.querySelector('#viewport canvas')"),'Exit did not release the canvas',30000);
     console.log('IMMERSIVE BROWSER RUNTIME: PASS — 7 landmarks, live astronomy, environment, reading view, narrow viewport, context-loss fallback, re-entry and exit.');
     console.log(software?'Software-rendered WebGL only; physical GPU performance and audible sound are not certified.':'Hardware-mode runtime checked; no frame-rate or audible-sound certification.');
+  }catch(error){
+    if(driver){try{fs.mkdirSync(artifactDir,{recursive:true});fs.writeFileSync(path.join(artifactDir,'runtime-failure.png'),Buffer.from(await driver.takeScreenshot(),'base64'));}catch{}}
+    throw error;
   }finally{
     try{if(driver)await driver.quit();}finally{await server.close();}
   }
