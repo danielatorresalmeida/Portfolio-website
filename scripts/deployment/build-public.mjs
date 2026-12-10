@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { profile as publicProfile, localize as publicLocalize } from '../../resume/data/public-projects.mjs';
 import { injectAssetVersion } from './inject-asset-version.mjs';
 import { validateLinksAndAssets } from '../validation/validate-links-assets.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,7 +17,7 @@ function safe(base,relative){
   let cur=base;for(const part of relative.split('/')){cur=path.join(cur,part);if(fs.lstatSync(cur,{throwIfNoEntry:false})?.isSymbolicLink())throw Error('Symlink forbidden: '+cur);}
   return target;
 }
-function deny(relative){return /(^|\/)(?:\.git|\.github|\.vscode|node_modules|tests|tools|docs|scripts)(?:\/|$)/i.test(relative)||/\.(?:docx?|env|pem|key)$/i.test(relative)||/(^|\/)~\$/.test(relative)||relative==='assets/Colorido automático2736.pdf';}
+function deny(relative){return /(?:^|\/)resume\/data\/(?!public-projects\.mjs$)/i.test(relative)||/(^|\/)(?:\.git|\.github|\.vscode|node_modules|tests|tools|docs|scripts)(?:\/|$)/i.test(relative)||/\.(?:docx?|env|pem|key)$/i.test(relative)||/(^|\/)~\$/.test(relative)||relative==='assets/Colorido automático2736.pdf';}
 function build(output,version){
   if(manifest.schema!==1||legacy.schema!==1)throw Error('Unsupported manifest schema');
   if(fs.existsSync(output)||contained(root,output))throw Error('Output must be a new directory outside the repository.');
@@ -30,7 +31,7 @@ function build(output,version){
   for(const g of legacy.groups){const p=safe(root,g.canonical);if(sha(p)!==g.sha256)throw Error('Legacy image changed: '+g.canonical);for(const url of g.originals)if(manifest.files[url]!==g.canonical)throw Error('Missing legacy alias: '+url);}
   fs.mkdirSync(output);
   try{
-    for(const [url,source] of entries){const p=safe(output,url);fs.mkdirSync(path.dirname(p),{recursive:true});fs.copyFileSync(safe(root,source),p);}
+    for(const [url,source] of entries){const p=safe(output,url);fs.mkdirSync(path.dirname(p),{recursive:true});if(url==='resume/data/public-projects.mjs' && source===url){fs.writeFileSync(p,`// Generated public project data.\nexport const profile = ${JSON.stringify(publicProfile)};\nexport ${publicLocalize.toString()}\n`);}else{if(source==='resume/data/public-projects.mjs')throw Error('Public project module cannot be aliased');fs.copyFileSync(safe(root,source),p);}}
     // Optional pinned runtime is copied only from its explicitly verified installation.
     const mode=fs.readFileSync(path.join(root,'immersive/dependency-mode.mjs'),'utf8');
     if(/dependencyMode\s*=\s*['"]local['"]/.test(mode))throw Error('Local vendor mode needs a separately reviewed public manifest; no incomplete release will be produced.');
