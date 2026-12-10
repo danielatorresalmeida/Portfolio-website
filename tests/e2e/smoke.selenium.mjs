@@ -66,6 +66,39 @@ async function checkEditorialTypography(driver, baseUrl) {
   console.log("Editorial typography passed on both routes, languages, themes and viewport sizes.");
 }
 
+async function checkStickyNavigation(driver, baseUrl) {
+  for (const route of ["/", "/home/"]) {
+    for (const width of [1366, 540]) {
+      await driver.manage().window().setRect({ width, height: 900 });
+      await driver.get(baseUrl + route);
+      await driver.executeScript(`
+        document.documentElement.style.scrollBehavior = 'auto';
+        window.scrollTo(0, 700);
+      `);
+      const label = route + " " + width;
+      await driver.wait(async () => await driver.executeScript(`
+        const rect = document.querySelector(".topbar").getBoundingClientRect();
+        return window.scrollY > 500 && Math.abs(rect.top) <= 2 && rect.bottom > 0;
+      `), 5000, label + ": header stays visible while scrolling");
+
+      const toggle = await driver.findElement(By.id("nav-toggle"));
+      if (await toggle.isDisplayed()) {
+        await toggle.click();
+        await waitFor(driver, async () => (await toggle.getAttribute("aria-expanded")) === "true");
+      }
+      await driver.findElement(By.css('#main-nav a[href="#about"]')).click();
+      await driver.wait(async () => await driver.executeScript(`
+        const header = document.querySelector(".topbar").getBoundingClientRect();
+        const target = document.querySelector("#about").getBoundingClientRect();
+        return location.hash === "#about" && Math.abs(header.top) <= 2 &&
+          target.top >= header.bottom - 2 && target.top <= header.bottom + 32 &&
+          !document.querySelector(".topbar").classList.contains("menu-open");
+      `), 5000, label + ": anchor navigation clears header and closes mobile menu");
+    }
+  }
+  console.log("Sticky navigation and unobscured anchor targets passed on both portfolio routes and viewport sizes.");
+}
+
 async function run() {
   if (!shouldRunBrowserChecks()) {
     console.log("Skipping Selenium smoke tests. Set RUN_BROWSER_TESTS=true to run locally.");
@@ -138,6 +171,7 @@ async function run() {
     });
 
     await checkEditorialTypography(driver, server.baseUrl);
+    await checkStickyNavigation(driver, server.baseUrl);
   } finally {
     if (driver) await driver.quit();
     await server.close();
