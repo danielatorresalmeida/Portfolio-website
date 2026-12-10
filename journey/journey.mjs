@@ -1,4 +1,4 @@
-import { profile, localize } from '../resume/data/base.mjs';
+import { profile, localize } from '../resume/data/public-projects.mjs';
 
 import { renderDevflowGallery } from '../immersive/project-gallery.mjs';
 import { renderProjectNotes } from '../immersive/exhibits/project-notes.mjs';
