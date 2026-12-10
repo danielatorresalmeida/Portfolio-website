@@ -51,8 +51,28 @@ jobs:
         id: setup-chrome
         uses: browser-actions/setup-chrome@v1
         with:
-          chrome-version: stable
+          # Resolve browser and driver against the same Chrome for Testing major.
+          chrome-version: '159'
           install-chromedriver: true
+
+      - name: Verify Chrome and ChromeDriver compatibility
+        if: ${{ matrix.node-version == '24' }}
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BIN: ${{ steps.setup-chrome.outputs.chromedriver-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_version=$("$CHROME_BIN" --version)
+          driver_version=$("$CHROMEDRIVER_BIN" --version)
+          echo "$browser_version"
+          echo "$driver_version"
+          browser_major=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<< "$browser_version" | head -n 1 | cut -d. -f1)
+          driver_major=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<< "$driver_version" | head -n 1 | cut -d. -f1)
+          if [[ "$browser_major" != 159 || "$driver_major" != "$browser_major" ]]; then
+            echo '::error::Chrome and ChromeDriver must both use major version 159.'
+            exit 1
+          fi
 
       - name: Run accessibility checks
         if: ${{ matrix.node-version == '24' }}
