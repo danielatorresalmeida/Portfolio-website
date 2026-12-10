@@ -221,7 +221,7 @@ const TRANSLATIONS = {
   "coreStack.additional.item.8": "Bootstrap 5",
   "coreStack.additional.item.9": "SQL Server / UML (in training)",
   "projects.devflow.feature.4": "Development and staging practice: Docker Compose, AWS EC2, restricted demonstration routes, health monitoring and smoke/load checks; public availability not claimed",
-  "projects.portfolio.feature.3": "Local integration: 29 standalone test files and 56 Vitest tests passed; visual and GPU validation still in progress"
+  "projects.portfolio.feature.3": "Local validation: 29 standalone test files and 61 Vitest tests passed, including Windows browser and visual checks; Linux CI and full GPU validation pending"
 },
   [LANG_PT]: {
   "nav.projects": "Projetos",
@@ -405,7 +405,7 @@ const TRANSLATIONS = {
   "coreStack.additional.item.8": "Bootstrap 5",
   "coreStack.additional.item.9": "SQL Server / UML (em formação)",
   "projects.devflow.feature.4": "Prática de desenvolvimento e staging: Docker Compose, AWS EC2, rotas de demonstração restritas, monitorização e testes de funcionamento/carga; sem alegar disponibilidade pública",
-  "projects.portfolio.feature.3": "Integração local: 29 ficheiros de testes autónomos e 56 testes Vitest aprovados; validação visual e GPU ainda em curso"
+  "projects.portfolio.feature.3": "Validação local: 29 ficheiros de testes autónomos e 61 testes Vitest aprovados, incluindo testes de navegador e visuais em Windows; CI Linux e validação completa da GPU pendentes"
 }
 };
 
