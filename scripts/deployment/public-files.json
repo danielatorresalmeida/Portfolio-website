@@ -138,7 +138,7 @@
     "resume-site-only/script.js": "resume-site-only/script.js",
     "resume-site-only/styles.css": "resume-site-only/styles.css",
     "resume-site-only/supplemental-info.js": "resume-site-only/supplemental-info.js",
-    "resume/data/base.mjs": "resume/data/base.mjs",
+    "resume/data/public-projects.mjs": "resume/data/public-projects.mjs",
     "resume/shared/cv.css": "resume/shared/cv.css",
     "resume/variants/capgemini-engineering/index.html": "resume/variants/capgemini-engineering/index.html",
     "resume/variants/celfocus/index.html": "resume/variants/celfocus/index.html",

@@ -21,7 +21,7 @@ import { TEXTURE_SIZE, TEXTURE_SCALE, celestialStyle, celestialPixels } from './
 import { CAMERA_HEIGHT, CAMERA_DISTANCE, clampZoom, moveView, screenOffset, pointerGesture, navigationMode, twistDelta } from './core/camera-navigation.mjs';
 import { dateKey, parseDate, seasonNames, lunarPhase, liturgicalCalendar, culturalCalendar, meteorWindow } from './scene/calendar.mjs';
 import { createCalendarScene } from './scene/calendar-scene.mjs';
-import { profile, localize } from '../resume/data/base.mjs';
+import { profile, localize } from '../resume/data/public-projects.mjs';
 import { whiteNotes, blackSlots, noteName, createInstrument, newFishingGame, castAt, gridSize } from './exhibits/playables.mjs';
 import { devices, initialLab, changeLab, layoutFor, screenAction, drawLab } from './exhibits/interface-lab.mjs';
 import { initialTasks, loadTasks, saveTasks, visibleTasks, taskCounts, changeTasks, drawTasks, taskScreenAction } from './exhibits/task-lab.mjs';
