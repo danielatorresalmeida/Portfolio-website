@@ -64,6 +64,31 @@ async function checkEditorialTypography(driver, baseUrl) {
     }
   }
   console.log("Editorial typography passed on both routes, languages, themes and viewport sizes.");
+
+  // The other editorial pages must consume the same font roles.
+  for (const [route, heading] of [
+    ["/resume-site-only/", ".identity h1"],
+    ["/journey/", ".hero h1"],
+    ["/immersive/", ".entry h1"],
+    ["/projects/opus/", ".hero h1"]
+  ]) {
+    await driver.get(baseUrl + route);
+    const typography = await driver.executeScript(`
+      const root = getComputedStyle(document.documentElement);
+      const element = document.querySelector(arguments[0]);
+      return {
+        display: root.getPropertyValue("--ta-font-display").trim(),
+        bodyToken: root.getPropertyValue("--ta-font-body").trim(),
+        heading: element ? getComputedStyle(element).fontFamily : "",
+        body: getComputedStyle(document.body).fontFamily
+      };
+    `, heading);
+    assert.match(typography.display, /^Georgia,/i, route + ": shared display token");
+    assert.match(typography.bodyToken, /^system-ui,/i, route + ": shared body token");
+    assert.match(typography.heading, /^Georgia,/i, route + ": display font");
+    assert.match(typography.body, /^system-ui,/i, route + ": body font");
+  }
+  console.log("Shared typography roles verified across CV, Journey, immersive entry and OPUS.");
 }
 
 async function run() {
