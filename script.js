@@ -457,7 +457,7 @@ const themeController = window.TAPreferences.connectTheme({
     button: themeToggle
 });
 
-// Keep fixed topbar from overlapping content.
+// Keep navigation offsets aligned with the actual header height.
 const topbar = document.querySelector(".topbar");
 const syncTopbarOffset = () => {
   if (!topbar) return;
@@ -466,6 +466,9 @@ const syncTopbarOffset = () => {
 };
 syncTopbarOffset();
 window.addEventListener("resize", syncTopbarOffset);
+if (topbar && typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(syncTopbarOffset).observe(topbar);
+}
 
 // Control mobile navigation open/close state and related ARIA attributes.
 function setNavMenu(open) {
@@ -474,8 +477,8 @@ function setNavMenu(open) {
   topbar.classList.toggle("menu-open", isOpen);
   navToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
   navToggle.setAttribute("aria-label", isOpen ? t("nav.menu.close") : t("nav.menu.open"));
-  // Recompute fixed-header offset whenever mobile menu expands/collapses.
-  requestAnimationFrame(syncTopbarOffset);
+  // Update before native anchor navigation, including mobile menu collapse.
+  syncTopbarOffset();
 }
 
 navToggle?.addEventListener("click", () => {
